@@ -64,7 +64,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
     'A base verde–azul fica em y = 400. A linha tracejada mede quanto falta para chegar até ela. Mova o ponto na horizontal e o vermelho permanece igual.',
     'No lado vermelho–azul, o verde vale zero. A linha tracejada mede a distância até esse lado em ângulo reto. Ela cresce à medida que você se aproxima do vértice verde pela perpendicular.',
     'No lado vermelho–verde, o azul vale zero. A linha tracejada mede a distância perpendicular até esse lado. No vértice azul, ela atinge o comprimento máximo.',
-    'Para uma matriz [[a, b], [c, d]], calcule ad − bc. O módulo é o dobro da área do triângulo. Trocar a ordem das colunas inverte o sinal.'
+    'Imagine o triângulo com base e altura iguais a 1. O determinante seria −1. Ampliar cada direção 400 vezes multiplica o determinante por 400 duas vezes. Trocar a ordem das colunas daria +160000.'
   ] : [
     'Start at the blue corner. The first column is the trip to red and the second is the trip to green. If you know the weights, take that fraction of each trip and add the two movements. Watch how this takes you back to the selected pixel.',
     'Horizontal movement mixes contributions from red and green. The adjugate separates them, but each weight is still multiplied by the determinant. To build it, swap the two entries on the main diagonal and reverse the signs of the other two.',
@@ -72,7 +72,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
     'The green–blue edge lies at y = 400. The dashed line measures how far down it is from the pixel. Move sideways and red stays constant.',
     'Green is zero along the red–blue edge. The dashed line meets that edge at a right angle. Follow the perpendicular toward the green corner and the line gets longer.',
     'Blue is zero along the red–green edge. The dashed line measures the perpendicular distance to that edge. It reaches its full length at the blue corner.',
-    'For a matrix [[a, b], [c, d]], calculate ad − bc. The magnitude is twice the triangle’s area. Swapping the columns reverses the sign.'
+    'Imagine shrinking this triangle to a base and height of 1. Its determinant would be −1. Making each direction 400 times larger multiplies the determinant by 400 twice. Swapping the two columns would give +160000 instead.'
   ];
   // Project P onto each opposite edge using its inward normal.
   const corners = [[200,0],[0,400],[400,400]];
@@ -89,7 +89,13 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       distance:numerator/Math.sqrt(norm2), height:max/Math.sqrt(norm2),
       corner:Math.hypot(x-cx,y-cy), formula };
   }
-  const g = selected === null ? null : geometry(selected);
+  const distances = channels.map((_,i) => geometry(i));
+  const g = selected === null ? null : distances[selected];
+  const percent = fixed.map(value => Number((Number(value)*100).toFixed(3)) + '%');
+  const colours = pt ? ['Vermelho','Verde','Azul'] : ['Red','Green','Blue'];
+  const edges = pt ? ['verde–azul','vermelho–azul','vermelho–verde'] : ['green–blue','red–blue','red–green'];
+  const pixels = (n: number) => Number(n.toFixed(2));
+
   function question(i: number) {
     return <button type="button" className="bary-question" data-tone={channels[i-3]} aria-label={titles[i]}
       aria-pressed={help === i} aria-controls="bary-explanation"
@@ -108,7 +114,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       <p>{pt?'Divida a distância até o lado oposto pela altura total a partir desse vértice.':'Divide the distance to the opposite edge by the full height from this corner.'}</p>
       <code>{pt?'Distância':'Distance'} = {selected===0 ? g.formula : '('+g.formula+') / √5'} ≈ {g.distance.toFixed(2)}</code>
       <code>{pt?'Altura':'Height'} = {selected===0 ? '400' : '800 / √5 ≈ '+g.height.toFixed(2)}</code>
-      <code>{pt?'Peso':'Weight'} = {g.numerator} / {g.max} = {fixed[selected]}</code>
+      <code>{pt?'Peso':'Weight'} = {g.numerator} / {g.max} = {fixed[selected]} = {percent[selected]}</code>
       <code>{channels[selected]} = {pt?'arred':'round'}(255 × {fixed[selected]}) = {rgb[selected]}</code>
       {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
       <p>{pt?'Para comparar, a distância direta até o vértice é':'For comparison, the straight-line distance to the corner is'} √(({x} − {corners[selected][0]})² + ({y} − {corners[selected][1]})²) ≈ {g.corner.toFixed(2)}. {pt?'Ela não entra no cálculo da cor.':'It does not determine the colour.'}</p>
@@ -127,6 +133,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       <code>{weightNames[2]} = {formulas[2]} = {fixed[2]}</code>
     </>}
     {(help===1 || help===6) && <>
+      <code>−1 × 400 × 400 = {number(det)}</code>
       <code>det(A) = (−200 × 0) − (−400 × −400) = {number(det)}</code>
       <p>{whyDivide}</p>
       <code>[0, 400] / {number(det)} = [0, −0.0025]</code>
@@ -177,12 +184,17 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
           </div>
           <div><span>G (0, 400) {question(4)}</span><span>B (400, 400) {question(5)}</span></div>
         </div>
-        <div className="bary-compact">{channels.map((ch,i) =>
-          <strong key={ch} className={'b'+ch.toLowerCase()}>{ch} {rgb[i]}</strong>
-        )}</div>
         <div className="bary-read"><b style={{background:hex}}/>{hex}
           <strong>Pixel ({x}, {y})</strong>
           <button onClick={()=>lock(!locked)}>{locked?(pt?'soltar':'resume'):(pt?'fixar':'freeze')}</button>
+        </div>
+        <div className="bary-mix">
+          {distances.map(({distance,height},i) =>
+            <div className={'bary-meter b'+channels[i].toLowerCase()} key={channels[i]}>
+              <div><strong>{colours[i]}</strong><b>{percent[i]}</b><span>{rgb[i]} / 255</span></div>
+              <div className="bary-track"><i style={{width:percent[i]}}/></div>
+              <small>{pixels(distance)} {pt?'px do lado':'px from the'} {edges[i]}{pt?'':' edge'} · {pt?'altura':'height'} {pixels(height)} px</small>
+            </div>)}
         </div>
       </div>
       <div className="bary-math">
@@ -194,16 +206,21 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
             <div>{values.map((v,j)=><span key={j} className={i===2?(j<2?'br':'bg'):''}>{number(v)}</span>)}</div>
           </div>)}
         </div>
-        <p>{pt?'As colunas de A mostram como ir do azul ao vermelho e do azul ao verde.':'The columns of A show how to move from blue to red and from blue to green.'}</p>
         <div>det(A) = (−200 × 0) − (−400 × −400) = {number(det)} {question(6)}</div>
+        <p>{pt?'Base × altura = 400 × 400 = 160000 px². Isso equivale ao dobro da área do triângulo. A ordem das colunas dá o sinal negativo.':'Base × height = 400 × 400 = 160000 px², twice the triangle’s area. The column order gives the negative sign.'}</p>
         <div>A⁻¹ = adj(A) / det(A)</div>
         <h3>{pt?'pesos do pixel':'pixel weights'}</h3>
-        <p>{pt?'Deslocamento = pixel − canto azul':'Offset = pixel − blue corner'}</p>
+        <p>{pt?'A partir do canto azul':'From the blue corner'} · {size-x} {pt?'px à esquerda':'px left'} · {size-y} {pt?'px acima':'px up'}</p>
         <div className="bary-offset">
-          <span>x = {x} − 400 = <b>{dx}</b></span>
-          <span>y = {y} − 400 = <b>{dy}</b></span>
+          <span>Δx = {x} − 400 = <b>{dx} px</b></span>
+          <span>Δy = {y} − 400 = <b>{dy} px</b></span>
         </div>
-        <div>{pt?'Inversa × deslocamento':'Inverse × offset'} → <span className="br">{pt?'vermelho':'red'} {fixed[0]}</span> · <span className="bg">{pt?'verde':'green'} {fixed[1]}</span></div>
+        <div className="bary-weights">{channels.map((ch,i) =>
+          <div key={ch} className={'b'+ch.toLowerCase()}>
+            <strong>{colours[i]}</strong><span>{fixed[i]}</span><b>{percent[i]}</b>
+          </div>)}</div>
+        <p>{pt?'A inversa calcula vermelho e verde. O azul completa 100%.':'The inverse gives red and green. Blue brings the total to 100%.'}</p>
+        <div className="bary-remainder">{colours[2]} = 100% − {percent[0]} − {percent[1]} = <b>{percent[2]}</b></div>
         <div id="bary-explanation" data-tone={selected === null ? undefined : channels[selected]}>
           <div className="bary-help" key={help ?? 'overview'} tabIndex={0} role="region"
             aria-label={help === null ? (pt?'Visão geral':'Overview') : titles[help]}>

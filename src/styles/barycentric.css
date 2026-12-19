@@ -10,8 +10,8 @@
 .bary .bb { --ink:var(--blue) }
 .bary-grid,.bary-row { font: 14px/1.5 ui-monospace,Consolas,monospace }
 .bary-grid { display:grid; grid-template-columns: 40% 1fr; gap:4%; margin:24px 0 16px }
-.bary-left { display:grid; background:var(--bg); padding:16px; border-radius:4px; align-content:space-between; gap:16px }
-.bary-plot { width:min(100%,320px); margin:auto; text-align:center; font-size:12px }
+.bary-left { display:grid; background:var(--bg); padding:16px; border-radius:4px; align-content:center; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.bary-plot { width:min(100%,355px); margin:auto; text-align:center; font-size:12px }
 .bary-plot>span { color:var(--red) }
 .bary-plot>div:last-child { display:flex; justify-content:space-between; color:var(--lime) }
 .bary-plot span+span { color:var(--blue) }
@@ -39,10 +39,7 @@
 .bary details { border-top:1px solid var(--line); padding-top:15px }
 .bary summary { color:var(--accent); cursor:pointer }
 .bary details p { margin-top:10px; max-width:80ch }
-.bary-compact { display:none }
-.bary-compact strong { color:var(--ink) }
 @container (max-width: 830px) {
-  .bary-compact { display:flex; justify-content:space-between }
   .bary-grid { grid-template-columns:1fr; gap:22px }
   .bary-row { display:grid; grid-template-columns:5.5ch 1fr 20ch; gap:6px 10px; font-size:13px }
   .bary-row i { grid-column:2; grid-row:1 }
@@ -113,13 +110,29 @@
 }
 .bary-matrices small { display:block; font:13px/1.25 'DM Sans',sans-serif; margin:8px 0; color:var(--muted) }
 .bary-offset { display:flex; flex-wrap:wrap; gap:4px 18px }
-.bary-offset span { min-width:19ch; white-space:nowrap }
+.bary-offset span { min-width:22ch; white-space:nowrap }
 .bary-offset b { color:var(--accent) }
-.bary-math span.br,.bary-math span.bg { color:var(--ink); white-space:nowrap }
 @container (max-width: 980px) {
   .bary-row div { min-height:3em }
 }
 @container (max-width: 365px) {
   .bary-matrices small { font-size:11px; min-height:2.5em }
   .bary-row div { min-height:4.5em }
+}
+.bary-mix { display:grid; gap:15px; border-top:1px solid var(--line); padding-top:15px }
+.bary-meter>div:first-child { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center }
+.bary-meter b { text-align:center }
+.bary-meter span { text-align:right; white-space:nowrap }
+.bary-meter strong,.bary-meter b,.bary-weights strong,.bary-weights b { color:var(--ink) }
+.bary-track { height:5px; background:var(--soft); border-radius:4px; margin:6px 0 }
+.bary-track i { display:block; height:100%; background:var(--ink); border-radius:inherit }
+.bary-meter small { display:block; color:var(--muted); font:13px/1.4 'DM Sans',sans-serif }
+.bary-weights { display:grid; grid-template-columns:repeat(3,1fr); text-align:center; gap:6px }
+.bary-weights>div { display:grid; background:var(--bg); border-radius:4px; padding:7px 0 }
+.bary-remainder b { color:var(--blue) }
+.bary-remainder { font-size:13px }
+@container (max-width: 420px) {
+  .bary-meter,.bary-weights,.bary-remainder { font-size:12px }
+  .bary-meter small { min-height:2.8em }
+  .bary-remainder { min-height:3em }
 }

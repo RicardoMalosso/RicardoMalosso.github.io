@@ -56,9 +56,48 @@
   font:600 14px/1 ui-monospace,monospace; vertical-align:middle;
   padding:0; width:24px; height:24px; border-radius:50%;
 }
-.bary-question:hover,.bary-question[aria-expanded=true] { color:var(--bg); background:var(--accent) }
-.bary-help { font:15px/1.55 'DM Sans',sans-serif; background:var(--bg); padding:14px 18px; border-left:3px solid var(--accent) }
-.bary-left .bary-help { padding:0 0 0 12px; min-width:0; overflow-wrap:anywhere }
+.bary [data-tone=R] { --glow:var(--red) }
+.bary [data-tone=G] { --glow:var(--lime) }
+.bary [data-tone=B] { --glow:var(--blue) }
+.bary { --glow:var(--accent) }
+.bary-question {
+  position:relative;
+  transition:background-color .2s, color .2s, box-shadow .25s;
+}
+.bary-question:hover { color:var(--glow); background:var(--soft) }
+.bary-question[aria-pressed=true] {
+  background:var(--glow); color:var(--bg); border-color:var(--glow);
+  box-shadow:0 0 12px color-mix(in srgb,var(--glow) 60%,transparent);
+}
+.bary-question[aria-pressed=true]::after {
+  content:''; position:absolute; inset:-3px; pointer-events:none;
+  border:1px solid var(--glow); border-radius:50%;
+  animation:bary-pulse 1.85s ease-out infinite;
+}
+@keyframes bary-pulse {
+  from { transform:scale(.88); opacity:.95 }
+  85%,to { transform:scale(1.52); opacity:0 }
+}
+.bary #bary-explanation {
+  background:var(--bg); border-left:3px solid var(--glow);
+  border-radius:4px; transition:border-color .28s;
+}
+.bary-help {
+  font:15px/1.5 'DM Sans',sans-serif; padding:14px 16px; overflow:auto;
+  height:226px; scrollbar-width:thin; scrollbar-color:var(--muted) transparent;
+  animation:bary-enter .32s cubic-bezier(.2,.75,.3,1) both;
+}
+.bary-help strong { color:var(--glow) }
+.bary-help:focus-visible { outline:2px solid var(--glow); outline-offset:-2px }
+@keyframes bary-enter {
+  from { opacity:0; transform:translateY(7px) }
+  to { opacity:1; transform:none }
+}
+.bary-distance { animation:bary-enter .28s ease-out }
+@media (prefers-reduced-motion:reduce) {
+  .bary .bary-question,.bary #bary-explanation { transition:none }
+  .bary .bary-question[aria-pressed=true]::after,.bary-help,.bary-distance { animation:none }
+}
 .bary-help p { margin:5px 0; color:var(--muted); max-width:85ch }
 .bary-help code { display:block; color:var(--fg); font-size:14px }
 .bary-distance { position:absolute; inset:0; width:100%; overflow:visible; filter:drop-shadow(1px 0 1px black); pointer-events:none }

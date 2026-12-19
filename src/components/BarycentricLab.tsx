@@ -89,20 +89,20 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   }
   const g = selected === null ? null : geometry(selected);
   function question(i: number) {
-    return <button type="button" className="bary-question" aria-label={titles[i]}
-      aria-expanded={help === i} aria-controls="bary-explanation"
+    return <button type="button" className="bary-question" data-tone={channels[i-3]} aria-label={titles[i]}
+      aria-pressed={help === i} aria-controls="bary-explanation"
       onClick={() => setHelp(help === i ? null : i)}>?</button>;
   }
-  const explanation = help !== null && <div className="bary-help" id="bary-explanation">
+  const explanation = help !== null && <>
     <strong>{titles[help]}</strong>
     <p>{explanations[help]}</p>
     {g && selected !== null && <>
       <p>{pt?'Divida a distância até o lado oposto pela altura total a partir desse vértice.':'Divide the distance to the opposite edge by the full height from this corner.'}</p>
       <code>{pt?'Distância':'Distance'} = {selected===0 ? g.formula : '('+g.formula+') / √5'} ≈ {g.distance.toFixed(2)}</code>
       <code>{pt?'Altura':'Height'} = {selected===0 ? '400' : '800 / √5 ≈ '+g.height.toFixed(2)}</code>
-      {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
       <code>{pt?'Peso':'Weight'} = {g.numerator} / {g.max} = {fixed[selected]}</code>
       <code>{channels[selected]} = {pt?'arred':'round'}(255 × {fixed[selected]}) = {rgb[selected]}</code>
+      {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
       <p>{pt?'Para comparar, a distância direta até o vértice é':'For comparison, the straight-line distance to the corner is'} √(({x} − {corners[selected][0]})² + ({y} − {corners[selected][1]})²) ≈ {g.corner.toFixed(2)}. {pt?'Ela não entra no cálculo da cor.':'It does not determine the colour.'}</p>
     </>}
     {(help===1 || help===2 || help===6) && <>
@@ -110,7 +110,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       <p>{whyDivide}</p>
       <code>[0, 400] / {number(det)} = [0, −0.0025]</code>
     </>}
-  </div>;
+  </>;
   const dx = number(x-size), dy = number(y-size);
   const formulas = [
     '0 × ('+dx+') − 0.0025 × ('+dy+')',
@@ -155,7 +155,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
               onClick={e => { const rect = e.currentTarget.getBoundingClientRect();
                 const horizontal = Math.abs(2*(e.clientX-rect.left)/rect.width-1);
                 if ((e.nativeEvent as PointerEvent).pointerType === 'mouse' && horizontal <= (e.clientY-rect.top)/rect.height + 0.005) lock(!locked); }}/>
-            {g && <svg className="bary-distance" viewBox="0 0 400 400" aria-hidden="true">
+            {g && <svg key={selected} className="bary-distance" viewBox="0 0 400 400" aria-hidden="true">
               <line x1={x} y1={y} x2={g.footX} y2={g.footY} stroke="white" strokeWidth="2.5" strokeDasharray="6 4"/>
               <circle cx={g.footX} cy={g.footY} r="4" fill="white"/>
             </svg>}
@@ -170,7 +170,6 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
           <strong>P ({x}, {y})</strong>
           <button onClick={()=>lock(!locked)}>{locked?(pt?'soltar':'resume'):(pt?'fixar':'freeze')}</button>
         </div>
-        {g && explanation}
       </div>
       <div className="bary-math">
         <h3>{pt?'matrizes fixas':'fixed matrices'}</h3>
@@ -180,14 +179,22 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
             <div>{values.map((v,j)=><span key={j} className={i===2?(j<2?'br':'bg'):''}>{number(v)}</span>)}</div>
           </div>)}
         </div>
-        {!g && explanation}
         <div>A = [R − B, G − B]</div>
         <div>det(A) = (−200 × 0) − (−400 × −400) = {number(det)} {question(6)}</div>
         <div>A⁻¹ = adj(A) / det(A)</div>
         <h3>{pt?'pesos do pixel':'pixel weights'}</h3>
         <div>P − B = ({x} − 400, {y} − 400) = ({dx}, {dy})</div>
         <div>[u₁, u₂]ᵀ = A⁻¹ (P − B)</div>
-        <p>{pt?'As duas linhas da inversa dão os pesos de R e G. O que falta para somar 1 é o peso de B.':'The two rows of the inverse give the red and green weights. Blue gets the remainder so all three add up to 1.'}</p>
+        <div id="bary-explanation" data-tone={selected === null ? undefined : channels[selected]}>
+          <div className="bary-help" key={help ?? 'overview'} tabIndex={0} role="region"
+            aria-label={help === null ? (pt?'Visão geral':'Overview') : titles[help]}>
+            {explanation ?? <>
+              <strong>{pt?'Como a posição vira cor?':'How does position become colour?'}</strong>
+              <p>{pt?'As duas linhas da inversa dão os pesos de R e G. O que falta para somar 1 é o peso de B.':'The two rows of the inverse give the red and green weights. Blue gets the remainder so all three add up to 1.'}</p>
+              <p>{pt?'Selecione um ? nos vértices, nas matrizes ou no determinante para explorar cada cálculo.':'Select a ? beside a corner, matrix or determinant to explore the calculation.'}</p>
+            </>}
+          </div>
+        </div>
       </div>
     </div>
     {channels.map((ch,i)=><div className={'bary-row b'+ch.toLowerCase()} key={ch}>

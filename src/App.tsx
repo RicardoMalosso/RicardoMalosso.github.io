@@ -6,7 +6,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import PostMarkdown from './components/PostMarkdown';
 import { createI18n } from './i18n';
-import { alternatePath, base, pathFor, projects, publicPath, routeMetadata, siteUrl } from './data';
+import { alternatePath, examples, base, pathFor, projects, publicPath, routeMetadata, siteUrl } from './data';
 import resumeEn from './resumes/en.md?raw';
 import resumePt from './resumes/pt-br.md?raw';
 import ContrastLab from './components/ContrastLab';
@@ -46,7 +46,7 @@ function Layout({ locale }: { locale: Locale }) {
   useEffect(() => { window.scrollTo(0, 0); }, [locale, location.pathname]);
   function theme() { setLight(x => { try { localStorage.setItem('pacblog-theme', x ? 'dark' : 'light'); } catch {} return !x; }); }
   const other: Locale = locale === 'en' ? 'pt-br' : 'en';
-  return <><a className="skip" href="#main">{t('skip')}</a><header className="site-header wrap"><Link className="brand" to={pathFor(locale)} aria-label={`Ricardo Malosso — ${t('portfolio')}`}><span className="brand-mark">r<span>m</span>.</span><span className="brand-name">ricardo<br/>malosso</span></Link><nav aria-label={t('menu')}>{sections.map(s => <NavLink key={s} to={pathFor(locale, s === 'portfolio' ? '' : s)} end={s === 'portfolio'}>{t(s)}</NavLink>)}</nav><div className="utilities"><Link className="locale" to={alternatePath(location.pathname, other, content)} aria-label={`${t('language')}: ${other === 'en' ? 'English' : 'Português brasileiro'}`} lang={other === 'en' ? 'en' : 'pt-BR'} hrefLang={other === 'en' ? 'en' : 'pt-BR'}>{locale === 'en' ? '🇧🇷 pt-BR' : '🇨🇦 en'} <span>↗</span></Link><button className="theme-button" onClick={theme} aria-label={t('theme')}>{light ? '◐' : '◑'}</button></div></header><main id="main" className="wrap" tabIndex={-1}><Routes><Route index element={<Portfolio locale={locale}/>}/><Route path="portfolio/:slug" element={<Project locale={locale}/>}/><Route path="blog" element={<Listing locale={locale} section="blog"/>}/><Route path="music" element={<Listing locale={locale} section="music"/>}/><Route path="blog/:slug" element={<Article locale={locale} section="blog"/>}/><Route path="music/:slug" element={<Article locale={locale} section="music"/>}/><Route path="experiments" element={<><PageHeading section="experiments"/><LyricsExperiment/><WhisperLrcExperiment/><ContrastLab/></>}/><Route path="resume" element={<Resume locale={locale}/>}/><Route path="contact" element={<Contact/>}/><Route path="*" element={<NotFound locale={locale}/>}/></Routes></main><footer className="wrap site-footer"><Link className="footer-logo" to={pathFor(locale)}>rm.</Link><p>{t('footer')}</p><a href="https://github.com/RicardoMalosso">GitHub ↗</a><span className="footer-locale">{locale === 'en' ? '🇨🇦 en' : '🇧🇷 pt-BR'}</span></footer></>;
+  return <><a className="skip" href="#main">{t('skip')}</a><header className="site-header wrap"><Link className="brand" to={pathFor(locale)} aria-label={`Ricardo Malosso — ${t('portfolio')}`}><span className="brand-mark">r<span>m</span>.</span><span className="brand-name">ricardo<br/>malosso</span></Link><nav aria-label={t('menu')}>{sections.map(s => <NavLink key={s} to={pathFor(locale, s === 'portfolio' ? '' : s === 'experiments' ? 'examples' : s)} end={s === 'portfolio'}>{t(s)}</NavLink>)}</nav><div className="utilities"><Link className="locale" to={alternatePath(location.pathname, other, content)} aria-label={`${t('language')}: ${other === 'en' ? 'English' : 'Português brasileiro'}`} lang={other === 'en' ? 'en' : 'pt-BR'} hrefLang={other === 'en' ? 'en' : 'pt-BR'}>{locale === 'en' ? '🇧🇷 pt-BR' : '🇨🇦 en'} <span>↗</span></Link><button className="theme-button" onClick={theme} aria-label={t('theme')}>{light ? '◐' : '◑'}</button></div></header><main id="main" className="wrap" tabIndex={-1}><Routes><Route index element={<Portfolio locale={locale}/>}/><Route path="portfolio/:slug" element={<Project locale={locale}/>}/><Route path="blog" element={<Listing locale={locale} section="blog"/>}/><Route path="music" element={<Listing locale={locale} section="music"/>}/><Route path="blog/:slug" element={<Article locale={locale} section="blog"/>}/><Route path="music/:slug" element={<Article locale={locale} section="music"/>}/>{['examples', 'experiments'].map(path => <Route key={path} path={path} element={<ExampleGallery locale={locale}/>}/>)}<Route path="examples/:slug" element={<ExamplePage locale={locale}/>}/><Route path="resume" element={<Resume locale={locale}/>}/><Route path="contact" element={<Contact/>}/><Route path="*" element={<NotFound locale={locale}/>}/></Routes></main><footer className="wrap site-footer"><Link className="footer-logo" to={pathFor(locale)}>rm.</Link><p>{t('footer')}</p><a href="https://github.com/RicardoMalosso">GitHub ↗</a><span className="footer-locale">{locale === 'en' ? '🇨🇦 en' : '🇧🇷 pt-BR'}</span></footer></>;
 }
 function Portfolio({ locale }: { locale: Locale }) {
   const { entries: content } = useContent();
@@ -164,3 +164,38 @@ function LanguageGate() {
   return <main className="language-gate"><span className="brand-mark">rm.</span><h1>ricardo malosso</h1><p lang="pt-BR">software, música, cultura</p><p lang="en">software, music, culture</p><div><a className="button" href={publicPath('/pt-br/')} lang="pt-BR">🇧🇷 português brasileiro ↗</a><a className="button" href={publicPath('/en/')} lang="en">🇨🇦 english ↗</a></div></main>;
 }
 export default function App({ initialAssets = {} }: { initialAssets?: Record<string, string> }) { return <ContentProvider initialAssets={initialAssets}><Routes><Route path="/admin/*" element={<Suspense fallback={<main className="wrap">Loading admin…</main>}><AdminPanel/></Suspense>}/><Route path="/" element={<LanguageGate/>}/><Route path="/:locale/*" element={<LocaleRoot/>}/></Routes></ContentProvider>; }
+
+function ExampleGallery({ locale }: { locale: Locale }) {
+  return <>
+    <PageHeading section="experiments"/>
+    <div className="project-grid">
+      {examples.map(item => <Link key={item.slug} className="project-card" to={pathFor(locale, 'examples', item.slug)}>
+        <div className="project-image">
+          <img width="640" height="280" style={{width:'100%'}} alt="" src={publicPath('/previews/' + item.slug + '.svg')}/>
+          <span className="project-open" aria-hidden="true">↗</span>
+        </div>
+        <h3>{item[locale][0]}</h3>
+        <p>{item[locale][1]}</p>
+      </Link>)}
+    </div>
+  </>;
+}
+
+function ExamplePage({ locale }: { locale: Locale }) {
+  const { slug } = useParams();
+  const item = examples.find(x => x.slug === slug);
+  if (!item) return <NotFound locale={locale}/>;
+  const en = locale === 'en';
+  const demo = publicPath('/demos/barycentric.html');
+  return <>
+    <div style={{display:'flex',justifyContent:'space-between',margin:'14px 0'}}>
+      <Link className="text-link" to={pathFor(locale,'examples')}>← {en ? 'All examples' : 'Todos os exemplos'}</Link>
+      {slug === 'barycentric' && <a className="text-link" href={demo}>{en ? 'Open full page' : 'Abrir em tela cheia (inglês)'} ↗</a>}
+    </div>
+    <h1 className="sr-only">{item[locale][0]}</h1>
+    {slug === 'barycentric' && <iframe title={item[locale][0]} src={demo} style={{width:'100%',display:'block',border:0,minHeight:600}}/>}
+    {slug === 'lyrics' && <LyricsExperiment/>}
+    {slug === 'whisper' && <WhisperLrcExperiment/>}
+    {slug === 'contrast' && <ContrastLab/>}
+  </>;
+}

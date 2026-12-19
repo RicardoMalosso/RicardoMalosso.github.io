@@ -19,12 +19,19 @@ export function alternatePath(pathname: string, locale: Locale, entries: Entry[]
   if (parts.length > 2 && ['blog', 'music'].includes(parts[1]) && !entries.some(x => x.locale === locale && x.section === parts[1] && x.slug === parts[2])) return pathFor(locale, parts[1]) + '?translation=missing';
   return '/' + parts.join('/') + '/';
 }
+export const examples = [
+  { slug: 'barycentric', en: ['From matrices to pixels', 'Move a point across an RGB triangle and follow the math behind its color.'], 'pt-br': ['Das matrizes aos pixels', 'Explore as cores de um triângulo RGB e acompanhe os cálculos. Aula em inglês.'] },
+  { slug: 'lyrics', en: ['Lyrics player', 'Match a YouTube video with synchronized lyrics from LRCLIB.'], 'pt-br': ['Player de letras', 'Combine um vídeo do YouTube com letras sincronizadas do LRCLIB.'] },
+  { slug: 'whisper', en: ['AI LRC generator', 'Transcribe audio locally with Whisper and edit the timestamps.'], 'pt-br': ['Gerador de LRC com IA', 'Transcreva áudio no seu dispositivo com o Whisper e ajuste os tempos.'] },
+  { slug: 'contrast', en: ['Contrast lab', 'Adjust hue and lightness to test how easily you can read the text.'], 'pt-br': ['Laboratório de contraste', 'Ajuste o matiz e a luminosidade para testar a leitura do texto.'] },
+];
 export function routeMetadata(route: string, entries: Entry[] = content) {
   const [first, section = '', slug] = route.split('/').filter(Boolean);
   const locale: Locale = first === 'en' ? 'en' : 'pt-br';
   const entry = entries.find(x => x.locale === locale && x.section === section && x.slug === slug);
   const project = section === 'portfolio' ? projects.find(x => x.slug === slug) : undefined;
-  const labels = locale === 'en' ? { '': 'portfolio', portfolio: 'portfolio', blog: 'blog', music: 'music', experiments: 'experiments', resume: 'résumé', contact: 'contact' } : { '': 'portfólio', portfolio: 'portfólio', blog: 'blog', music: 'música', experiments: 'experimentos', resume: 'currículo', contact: 'contato' };
-  return { locale, title: `${entry?.title || project?.name || labels[section as keyof typeof labels] || '404'} · ricardo malosso`, description: entry?.description || project?.[locale].description || (locale === 'en' ? 'Software projects, development notes, music, and experiments by Ricardo Malosso.' : 'Projetos de software, notas de desenvolvimento, música e experimentos de Ricardo Malosso.') };
+  const example = section === 'examples' ? examples.find(x => x.slug === slug)?.[locale] : undefined;
+  const labels = locale === 'en' ? { '': 'portfolio', portfolio: 'portfolio', blog: 'blog', music: 'music', examples: 'examples', experiments: 'examples', resume: 'résumé', contact: 'contact' } : { '': 'portfólio', portfolio: 'portfólio', blog: 'blog', music: 'música', examples: 'exemplos', experiments: 'exemplos', resume: 'currículo', contact: 'contato' };
+  return { locale, title: `${example?.[0] || entry?.title || project?.name || labels[section as keyof typeof labels] || '404'} · ricardo malosso`, description: example?.[1] || entry?.description || project?.[locale].description || (locale === 'en' ? 'Software projects, development notes, music, and experiments by Ricardo Malosso.' : 'Projetos de software, notas de desenvolvimento, música e experimentos de Ricardo Malosso.') };
 }
-export const routes = ['/', ...(['pt-br', 'en'] as Locale[]).flatMap(locale => [pathFor(locale), ...['blog', 'music', 'experiments', 'resume', 'contact'].map(section => pathFor(locale, section)), ...projects.map(x => pathFor(locale, 'portfolio', x.slug)), ...content.filter(x => x.locale === locale).map(x => pathFor(locale, x.section, x.slug))])];
+export const routes = ['/', ...(['pt-br', 'en'] as Locale[]).flatMap(locale => [pathFor(locale), ...['blog', 'music', 'experiments', 'resume', 'contact'].map(section => pathFor(locale, section)), pathFor(locale, 'examples'), ...examples.map(x => pathFor(locale, 'examples', x.slug)), ...projects.map(x => pathFor(locale, 'portfolio', x.slug)), ...content.filter(x => x.locale === locale).map(x => pathFor(locale, x.section, x.slug))])];

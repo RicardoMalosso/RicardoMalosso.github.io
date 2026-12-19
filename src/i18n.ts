@@ -19,7 +19,7 @@ const en = {
   narrationCaption: 'a voice demo generated with PacTTSClone.', downloadNarration: 'download the audio description',
 
   playReplay: 'play replay', pauseReplay: 'pause replay', replayAlt: 'archived vote-count replay with chart and state map', replayCaption: 'replay of nine archived national bulletins, with updates every three seconds. the state map shows actual final results as a fixed reference. the recorded interface is in portuguese.',
-  portfolio: 'portfolio', blog: 'blog', music: 'music', experiments: 'experiments', contact: 'contact',
+  portfolio: 'portfolio', blog: 'blog', music: 'music', experiments: 'examples', contact: 'contact',
   skip: 'skip to content', menu: 'navigation', language: 'language', theme: 'change colour theme',
   eyebrow: 'software, music, culture', hello: 'hi, i’m ricardo.', hero: 'software, music, culture',
   intro: 'software developer based in brazil. a collection of projects, notes, music, and ideas worth exploring.',
@@ -56,7 +56,7 @@ const pt: typeof en = {
   narrationCaption: 'uma demonstração de voz gerada com o PacTTSClone.', downloadNarration: 'baixar a descrição em áudio',
 
   playReplay: 'reproduzir animação', pauseReplay: 'pausar animação', replayAlt: 'replay da apuração arquivada com gráfico e mapa dos estados', replayCaption: 'replay de 9 boletins nacionais arquivados, com atualização a cada 3 segundos. mapa estadual: resultados finais reais, como referência fixa.',
-  portfolio: 'portfólio', blog: 'blog', music: 'música', experiments: 'experimentos', contact: 'contato',
+  portfolio: 'portfólio', blog: 'blog', music: 'música', experiments: 'exemplos', contact: 'contato',
   skip: 'pular para o conteúdo', menu: 'navegação', language: 'idioma', theme: 'mudar tema de cores',
   eyebrow: 'software, música, cultura', hello: 'oi, eu sou o ricardo.', hero: 'software, música, cultura',
   intro: 'desenvolvedor de software no brasil. uma coleção de projetos, notas, músicas e ideias que valem explorar.',

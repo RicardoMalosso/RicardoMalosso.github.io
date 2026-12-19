@@ -58,10 +58,10 @@
 }
 .bary-question:hover,.bary-question[aria-expanded=true] { color:var(--bg); background:var(--accent) }
 .bary-help { font:15px/1.55 'DM Sans',sans-serif; background:var(--bg); padding:14px 18px; border-left:3px solid var(--accent) }
-.bary>.bary-help { margin-top:16px }
+.bary-left .bary-help { padding:0 0 0 12px; min-width:0; overflow-wrap:anywhere }
 .bary-help p { margin:5px 0; color:var(--muted); max-width:85ch }
-.bary-help code { color:var(--red); font-size:14px }
-.bary-distance { position:absolute; bottom:0; border-left:2px dashed white; filter:drop-shadow(1px 0 1px black); pointer-events:none }
+.bary-help code { display:block; color:var(--fg); font-size:14px }
+.bary-distance { position:absolute; inset:0; width:100%; overflow:visible; filter:drop-shadow(1px 0 1px black); pointer-events:none }
 @container (max-width: 300px) {
   .bary-row { font-size:12px; grid-template-columns:6ch 1fr 20ch; column-gap:6px }
   .bary-row strong { font-size:16px }

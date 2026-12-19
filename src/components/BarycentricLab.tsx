@@ -50,19 +50,44 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   // The smallest possible weight step on this integer grid is 1/800.
   const fixed = u.map(value => Math.max(0,value).toFixed(5));
   const titles = pt
-    ? ['A · vetores dos lados', 'adj(A) · matriz adjunta', 'A⁻¹ · matriz inversa', 'Como calculamos a quantidade de vermelho?']
-    : ['A · edge vectors', 'adj(A) · adjugate', 'A⁻¹ · inverse', 'How much red is in this pixel?'];
+    ? ['A · vetores dos lados', 'adj(A) · matriz adjunta', 'A⁻¹ · matriz inversa', 'Quanto de vermelho?', 'Quanto de verde?', 'Quanto de azul?', 'De onde vem o determinante?']
+    : ['A · edge vectors', 'adj(A) · adjugate', 'A⁻¹ · inverse', 'How much red?', 'How much green?', 'How much blue?', 'Where does the determinant come from?'];
+  const whyDivide = pt
+    ? 'Ao multiplicar A pela adjunta, obtemos −160000 na diagonal e zero nas outras posições. Dividir pelo determinante transforma os dois valores da diagonal em 1. Assim, a inversa desfaz a transformação de A.'
+    : 'Multiply A by its adjugate and you get −160000 on the diagonal and zero elsewhere. Dividing by the determinant turns both diagonal entries into 1. That makes the inverse undo exactly what A did.';
   const explanations = pt ? [
-    'Comece no vértice azul. Para chegar ao vermelho, ande 200 unidades para a esquerda e 400 para cima. Para chegar ao verde, ande 400 para a esquerda. Essas duas direções formam as colunas de A. Queremos descobrir que fração de cada deslocamento nos leva até P.',
-    'A adjunta é um passo para inverter A. Troque os dois números da diagonal principal e inverta o sinal dos outros dois. A primeira linha fica [0, 400]. Divida por −160000 e você terá [0, −0.0025], a linha que calcula o peso do vermelho.',
-    'A inversa transforma o deslocamento P − B em dois pesos. Multiplique cada número da primeira linha pela coordenada correspondente e some os produtos para obter o vermelho. Repita com a segunda linha para obter o verde. O azul completa a soma até 1.',
-    'Meça a distância perpendicular do ponto até o lado verde–azul, indicada pela linha tracejada. Nesse lado, o vermelho vale zero. No vértice vermelho, a distância é de 400 unidades e o vermelho vale 255. Divida a distância por 400 para obter o peso. Mova o ponto na horizontal e veja por que o vermelho permanece igual, mesmo quando a distância até o vértice muda.'
+    'Comece no vértice azul. Para chegar ao vermelho, ande 200 unidades para a esquerda e 400 para cima. Para chegar ao verde, ande 400 para a esquerda. As colunas de A representam esses dois deslocamentos.',
+    'Troque os números da diagonal principal e inverta o sinal dos outros dois. A primeira linha fica [0, 400].',
+    'Multiplique cada linha da inversa pelo deslocamento P − B e some os produtos de cada linha. A primeira dá o peso do vermelho e a segunda, o do verde. O azul completa a soma até 1.',
+    'A base verde–azul fica em y = 400. A linha tracejada mede quanto falta para chegar até ela. Mova o ponto na horizontal e o vermelho permanece igual.',
+    'No lado vermelho–azul, o verde vale zero. A linha tracejada mede a distância até esse lado em ângulo reto. Ela cresce à medida que você se aproxima do vértice verde pela perpendicular.',
+    'No lado vermelho–verde, o azul vale zero. A linha tracejada mede a distância perpendicular até esse lado. No vértice azul, ela atinge o comprimento máximo.',
+    'Para uma matriz [[a, b], [c, d]], calcule ad − bc. O módulo é o dobro da área do triângulo. Trocar a ordem das colunas inverte o sinal.'
   ] : [
-    'Start at the blue corner. To reach red, go 200 units left and 400 up. To reach green, go 400 units left. Those two moves are the columns of A. We want to know what fraction of each move takes us to P.',
-    'The adjugate helps us invert A. Swap the two entries on the main diagonal and flip the signs of the other two. The first row becomes [0, 400]. Divide it by −160000 and you get [0, −0.0025], the row that calculates the red weight.',
-    'The inverse converts the offset P − B into two weights. Multiply each entry in the first row by the matching coordinate and add the products to get the red weight. Repeat with the second row for green. Blue gets whatever is left over to reach 1.',
-    'Measure straight down from the pixel to the green–blue edge along the dashed line. On that edge, red is zero. At the red corner, the distance is 400 units and red is 255. Divide the distance by 400 to get the red weight. Move sideways and watch red stay constant even as your distance to the red corner changes.'
+    'Start at blue. To reach red, go 200 units left and 400 up. To reach green, go 400 units left. The columns of A describe these two moves.',
+    'Swap the two entries on the main diagonal and flip the signs of the other two. The first row becomes [0, 400].',
+    'Multiply each entry in a row by the matching coordinate of P − B and add the products. The first row gives the red weight and the second gives green. Blue gets whatever is left to reach 1.',
+    'The green–blue edge lies at y = 400. The dashed line measures how far down it is from the pixel. Move sideways and red stays constant.',
+    'Green is zero along the red–blue edge. The dashed line meets that edge at a right angle. Follow the perpendicular toward the green corner and the line gets longer.',
+    'Blue is zero along the red–green edge. The dashed line measures the perpendicular distance to that edge. It reaches its full length at the blue corner.',
+    'For a matrix [[a, b], [c, d]], calculate ad − bc. The magnitude is twice the triangle’s area. Swapping the columns reverses the sign.'
   ];
+  // Project P onto each opposite edge using its inward normal.
+  const corners = [[200,0],[0,400],[400,400]];
+  const selected = help !== null && help >= 3 && help <= 5 ? help-3 : null;
+  function geometry(k: number) {
+    const [cx,cy] = corners[k];
+    const [nx,ny,offset] = [[0,-1,400],[-2,1,400],[2,1,-400]][k];
+    const numerator = nx*x + ny*y + offset;
+    const max = nx*cx + ny*cy + offset;
+    const norm2 = nx*nx + ny*ny;
+    const scale = numerator/norm2;
+    const formula = [`400 − ${y}`, `400 − 2 × ${x} + ${y}`, `2 × ${x} + ${y} − 400`][k];
+    return { footX:x-scale*nx, footY:y-scale*ny, numerator, max,
+      distance:numerator/Math.sqrt(norm2), height:max/Math.sqrt(norm2),
+      corner:Math.hypot(x-cx,y-cy), formula };
+  }
+  const g = selected === null ? null : geometry(selected);
   function question(i: number) {
     return <button type="button" className="bary-question" aria-label={titles[i]}
       aria-expanded={help === i} aria-controls="bary-explanation"
@@ -71,7 +96,20 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   const explanation = help !== null && <div className="bary-help" id="bary-explanation">
     <strong>{titles[help]}</strong>
     <p>{explanations[help]}</p>
-    {help === 3 && <code>(400 − {y}) / 400 = {fixed[0]} → {pt?'arred':'round'}(255 × {fixed[0]}) = {rgb[0]}</code>}
+    {g && selected !== null && <>
+      <p>{pt?'Divida a distância até o lado oposto pela altura total a partir desse vértice.':'Divide the distance to the opposite edge by the full height from this corner.'}</p>
+      <code>{pt?'Distância':'Distance'} = {selected===0 ? g.formula : '('+g.formula+') / √5'} ≈ {g.distance.toFixed(2)}</code>
+      <code>{pt?'Altura':'Height'} = {selected===0 ? '400' : '800 / √5 ≈ '+g.height.toFixed(2)}</code>
+      {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
+      <code>{pt?'Peso':'Weight'} = {g.numerator} / {g.max} = {fixed[selected]}</code>
+      <code>{channels[selected]} = {pt?'arred':'round'}(255 × {fixed[selected]}) = {rgb[selected]}</code>
+      <p>{pt?'Para comparar, a distância direta até o vértice é':'For comparison, the straight-line distance to the corner is'} √(({x} − {corners[selected][0]})² + ({y} − {corners[selected][1]})²) ≈ {g.corner.toFixed(2)}. {pt?'Ela não entra no cálculo da cor.':'It does not determine the colour.'}</p>
+    </>}
+    {(help===1 || help===2 || help===6) && <>
+      <code>det(A) = (−200 × 0) − (−400 × −400) = {number(det)}</code>
+      <p>{whyDivide}</p>
+      <code>[0, 400] / {number(det)} = [0, −0.0025]</code>
+    </>}
   </div>;
   const dx = number(x-size), dy = number(y-size);
   const formulas = [
@@ -104,13 +142,12 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
 
   return <section id="barycentric" className="lyrics-experiment bary" onKeyDown={e => { if (e.key === 'Escape') setHelp(null); }}>
     <p className="eyebrow">{pt?'COMPUTAÇÃO GRÁFICA / ÁLGEBRA LINEAR':'GRAPHICS / LINEAR ALGEBRA'}</p>
-    <h2>{pt?'interpolação baricêntrica':'barycentric interpolation'} {question(3)}</h2>
+    <h2>{pt?'interpolação baricêntrica':'barycentric interpolation'}</h2>
     <p>{pt?'Cada vértice contribui com uma cor. Mova o cursor, toque ou use as setas para ver a mistura. Clique para fixar.':'Each vertex contributes one colour. Hover, tap or use the arrow keys to explore the mix. Click to freeze.'}</p>
-    {help === 3 && explanation}
     <div className="bary-grid">
       <div className="bary-left">
         <div className="bary-plot">
-          <span>R (200, 0)</span>
+          <span>R (200, 0) {question(3)}</span>
           <div className="bary-plane">
             <canvas width={401} height={401} ref={canvas} tabIndex={0}
               aria-label={pt?'Triângulo RGB. Use as setas para mover o ponto.':'RGB triangle. Use arrow keys to move the point.'}
@@ -118,10 +155,13 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
               onClick={e => { const rect = e.currentTarget.getBoundingClientRect();
                 const horizontal = Math.abs(2*(e.clientX-rect.left)/rect.width-1);
                 if ((e.nativeEvent as PointerEvent).pointerType === 'mouse' && horizontal <= (e.clientY-rect.top)/rect.height + 0.005) lock(!locked); }}/>
-            {help === 3 && <span className="bary-distance" style={{left:x/4+'%',top:y/4+'%'}}/>}
+            {g && <svg className="bary-distance" viewBox="0 0 400 400" aria-hidden="true">
+              <line x1={x} y1={y} x2={g.footX} y2={g.footY} stroke="white" strokeWidth="2.5" strokeDasharray="6 4"/>
+              <circle cx={g.footX} cy={g.footY} r="4" fill="white"/>
+            </svg>}
             <i style={{left:x/4+'%',top:y/4+'%'}}/>
           </div>
-          <div><span>G (0, 400)</span><span>B (400, 400)</span></div>
+          <div><span>G (0, 400) {question(4)}</span><span>B (400, 400) {question(5)}</span></div>
         </div>
         <div className="bary-compact">{channels.map((ch,i) =>
           <strong key={ch} className={'b'+ch.toLowerCase()}>{ch} {rgb[i]}</strong>
@@ -130,6 +170,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
           <strong>P ({x}, {y})</strong>
           <button onClick={()=>lock(!locked)}>{locked?(pt?'soltar':'resume'):(pt?'fixar':'freeze')}</button>
         </div>
+        {g && explanation}
       </div>
       <div className="bary-math">
         <h3>{pt?'matrizes fixas':'fixed matrices'}</h3>
@@ -139,9 +180,9 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
             <div>{values.map((v,j)=><span key={j} className={i===2?(j<2?'br':'bg'):''}>{number(v)}</span>)}</div>
           </div>)}
         </div>
-        {help !== 3 && explanation}
+        {!g && explanation}
         <div>A = [R − B, G − B]</div>
-        <div>det(A) = (−200 × 0) − (−400 × −400) = {number(det)}</div>
+        <div>det(A) = (−200 × 0) − (−400 × −400) = {number(det)} {question(6)}</div>
         <div>A⁻¹ = adj(A) / det(A)</div>
         <h3>{pt?'pesos do pixel':'pixel weights'}</h3>
         <div>P − B = ({x} − 400, {y} − 400) = ({dx}, {dy})</div>

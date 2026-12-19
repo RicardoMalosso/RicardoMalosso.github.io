@@ -30,12 +30,12 @@
 .bary-matrices>div>div { display:grid; grid-template-columns:1fr 1fr; padding:6px 2px; margin-top:6px; background:var(--bg); border-inline:1px solid var(--muted); border-radius:4px }
 .bary-matrices span,.bary-row b,.bary-row strong { color:var(--ink,var(--fg)) }
 .bary-math p,.bary details { font:14px/1.55 'DM Sans',sans-serif; color:var(--muted) }
-.bary-row { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line) }
+.bary-row { display:grid; grid-template-columns:6.9ch 21ch 1fr 56%; font-variant-numeric:tabular-nums; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--line) }
 .bary-row strong { font-size:19px; min-width:6ch; white-space:pre }
 .bary-row span { color:var(--muted) }
-.bary-row i { flex:1; height:1px; background:var(--ink); display:flex; justify-content:space-between; align-items:center }
+.bary-row i { height:1px; background:var(--ink); display:flex; justify-content:space-between; align-items:center }
 .bary-row i::before,.bary-row i::after { content:''; background:var(--ink); width:6px; height:6px; border-radius:50% }
-.bary-row div { width:56% }
+.bary-row div { min-height:1.5em }
 .bary details { border-top:1px solid var(--line); padding-top:15px }
 .bary summary { color:var(--accent); cursor:pointer }
 .bary details p { margin-top:10px; max-width:80ch }
@@ -44,10 +44,31 @@
 @container (max-width: 830px) {
   .bary-compact { display:flex; justify-content:space-between }
   .bary-grid { grid-template-columns:1fr; gap:22px }
-  .bary-row { display:grid; grid-template-columns:auto 1fr auto; gap:6px 10px; font-size:13px }
+  .bary-row { display:grid; grid-template-columns:5.5ch 1fr 20ch; gap:6px 10px; font-size:13px }
   .bary-row i { grid-column:2; grid-row:1 }
   .bary-row div { width:auto; grid-column:1/-1 }
   .bary-matrices { font-size:clamp(10px,3.1cqw,14px); gap:5px }
   .bary-left { padding:12px }
   .bary-read { font-size:12px; gap:4px }
+}
+.bary-question {
+  border:1px solid currentColor; color:var(--accent); background:transparent;
+  font:600 14px/1 ui-monospace,monospace; vertical-align:middle;
+  padding:0; width:24px; height:24px; border-radius:50%;
+}
+.bary-question:hover,.bary-question[aria-expanded=true] { color:var(--bg); background:var(--accent) }
+.bary-help { font:15px/1.55 'DM Sans',sans-serif; background:var(--bg); padding:14px 18px; border-left:3px solid var(--accent) }
+.bary>.bary-help { margin-top:16px }
+.bary-help p { margin:5px 0; color:var(--muted); max-width:85ch }
+.bary-help code { color:var(--red); font-size:14px }
+.bary-distance { position:absolute; bottom:0; border-left:2px dashed white; filter:drop-shadow(1px 0 1px black); pointer-events:none }
+@container (max-width: 300px) {
+  .bary-row { font-size:12px; grid-template-columns:6ch 1fr 20ch; column-gap:6px }
+  .bary-row strong { font-size:16px }
+  .bary-question { width:21px; height:21px }
+}
+/* Reserve the second line even when a zero coordinate shortens a formula. */
+@container (max-width: 420px) {
+  .bary-row div,.bary-math h3+div:not(.bary-matrices) { min-height:3em }
+  .bary-read strong { min-width:12ch; text-align:center }
 }

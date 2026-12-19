@@ -111,3 +111,15 @@
   .bary-row div,.bary-math h3+div:not(.bary-matrices) { min-height:3em }
   .bary-read strong { min-width:12ch; text-align:center }
 }
+.bary-matrices small { display:block; font:13px/1.25 'DM Sans',sans-serif; margin:8px 0; color:var(--muted) }
+.bary-offset { display:flex; flex-wrap:wrap; gap:4px 18px }
+.bary-offset span { min-width:19ch; white-space:nowrap }
+.bary-offset b { color:var(--accent) }
+.bary-math span.br,.bary-math span.bg { color:var(--ink); white-space:nowrap }
+@container (max-width: 980px) {
+  .bary-row div { min-height:3em }
+}
+@container (max-width: 365px) {
+  .bary-matrices small { font-size:11px; min-height:2.5em }
+  .bary-row div { min-height:4.5em }
+}

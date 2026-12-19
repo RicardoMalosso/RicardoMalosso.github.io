@@ -14,8 +14,8 @@ const number = (n: number) => String(+n.toFixed(6)).replace('-', '−');
 
 function weights(x: number, y: number) {
   const dx = x - size, dy = y - size;
-  const r = (adj[0]*dx + adj[1]*dy) / det;
-  const g = (adj[2]*dx + adj[3]*dy) / det;
+  const r = inverse[0]*dx + inverse[1]*dy;
+  const g = inverse[2]*dx + inverse[3]*dy;
   return [r, g, 1-r-g];
 }
 
@@ -49,24 +49,26 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   const [help, setHelp] = useState<number | null>(null);
   // The smallest possible weight step on this integer grid is 1/800.
   const fixed = u.map(value => Math.max(0,value).toFixed(5));
+  const dx = number(x-size), dy = number(y-size);
+  const weightNames = pt ? ['Peso vermelho','Peso verde','Peso azul'] : ['Red weight','Green weight','Blue weight'];
   const titles = pt
-    ? ['A · vetores dos lados', 'adj(A) · matriz adjunta', 'A⁻¹ · matriz inversa', 'Quanto de vermelho?', 'Quanto de verde?', 'Quanto de azul?', 'De onde vem o determinante?']
-    : ['A · edge vectors', 'adj(A) · adjugate', 'A⁻¹ · inverse', 'How much red?', 'How much green?', 'How much blue?', 'Where does the determinant come from?'];
+    ? ['A · dos pesos à posição', 'adj(A) · como separar os pesos', 'A⁻¹ · da posição aos pesos', 'Quanto de vermelho?', 'Quanto de verde?', 'Quanto de azul?', 'De onde vem o determinante?']
+    : ['A · from weights to position', 'adj(A) · separating the weights', 'A⁻¹ · from position to weights', 'How much red?', 'How much green?', 'How much blue?', 'Where does the determinant come from?'];
   const whyDivide = pt
     ? 'Ao multiplicar A pela adjunta, obtemos −160000 na diagonal e zero nas outras posições. Dividir pelo determinante transforma os dois valores da diagonal em 1. Assim, a inversa desfaz a transformação de A.'
     : 'Multiply A by its adjugate and you get −160000 on the diagonal and zero elsewhere. Dividing by the determinant turns both diagonal entries into 1. That makes the inverse undo exactly what A did.';
   const explanations = pt ? [
-    'Comece no vértice azul. Para chegar ao vermelho, ande 200 unidades para a esquerda e 400 para cima. Para chegar ao verde, ande 400 para a esquerda. As colunas de A representam esses dois deslocamentos.',
-    'Troque os números da diagonal principal e inverta o sinal dos outros dois. A primeira linha fica [0, 400].',
-    'Multiplique cada linha da inversa pelo deslocamento P − B e some os produtos de cada linha. A primeira dá o peso do vermelho e a segunda, o do verde. O azul completa a soma até 1.',
+    'Parta do canto azul. A primeira coluna indica o caminho até o vermelho e a segunda, até o verde. Se você conhece os pesos, multiplique cada coluna pelo seu peso e some os deslocamentos. Veja como voltamos ao pixel selecionado.',
+    'O movimento horizontal mistura as contribuições de vermelho e verde. A adjunta separa essas contribuições, mas os pesos ainda estão multiplicados pelo determinante. Para montar a adjunta, troque os dois números da diagonal principal e inverta os sinais dos outros dois.',
+    'O cursor fornece a posição. Queremos saber quanto de cada cor usar. A inversa desfaz a operação de A. A primeira linha recupera o peso vermelho e a segunda, o verde. O azul completa a soma até 1. Calculamos a inversa uma vez e a reutilizamos em todos os pixels.',
     'A base verde–azul fica em y = 400. A linha tracejada mede quanto falta para chegar até ela. Mova o ponto na horizontal e o vermelho permanece igual.',
     'No lado vermelho–azul, o verde vale zero. A linha tracejada mede a distância até esse lado em ângulo reto. Ela cresce à medida que você se aproxima do vértice verde pela perpendicular.',
     'No lado vermelho–verde, o azul vale zero. A linha tracejada mede a distância perpendicular até esse lado. No vértice azul, ela atinge o comprimento máximo.',
     'Para uma matriz [[a, b], [c, d]], calcule ad − bc. O módulo é o dobro da área do triângulo. Trocar a ordem das colunas inverte o sinal.'
   ] : [
-    'Start at blue. To reach red, go 200 units left and 400 up. To reach green, go 400 units left. The columns of A describe these two moves.',
-    'Swap the two entries on the main diagonal and flip the signs of the other two. The first row becomes [0, 400].',
-    'Multiply each entry in a row by the matching coordinate of P − B and add the products. The first row gives the red weight and the second gives green. Blue gets whatever is left to reach 1.',
+    'Start at the blue corner. The first column is the trip to red and the second is the trip to green. If you know the weights, take that fraction of each trip and add the two movements. Watch how this takes you back to the selected pixel.',
+    'Horizontal movement mixes contributions from red and green. The adjugate separates them, but each weight is still multiplied by the determinant. To build it, swap the two entries on the main diagonal and reverse the signs of the other two.',
+    'The cursor gives us a position. We need the mix of colours that produced it. The inverse reverses the calculation made by A. Its first row recovers the red weight and its second recovers green. Blue fills the remainder up to 1. We calculate the inverse once and reuse it for every pixel.',
     'The green–blue edge lies at y = 400. The dashed line measures how far down it is from the pixel. Move sideways and red stays constant.',
     'Green is zero along the red–blue edge. The dashed line meets that edge at a right angle. Follow the perpendicular toward the green corner and the line gets longer.',
     'Blue is zero along the red–green edge. The dashed line measures the perpendicular distance to that edge. It reaches its full length at the blue corner.',
@@ -93,6 +95,12 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       aria-pressed={help === i} aria-controls="bary-explanation"
       onClick={() => setHelp(help === i ? null : i)}>?</button>;
   }
+  const formulas = [
+    '0 × ('+dx+') − 0.0025 × ('+dy+')',
+    '−0.0025 × ('+dx+') + 0.00125 × ('+dy+')',
+    '1 − '+fixed[0]+' − '+fixed[1]
+  ];
+
   const explanation = help !== null && <>
     <strong>{titles[help]}</strong>
     <p>{explanations[help]}</p>
@@ -105,19 +113,25 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
       <p>{pt?'Para comparar, a distância direta até o vértice é':'For comparison, the straight-line distance to the corner is'} √(({x} − {corners[selected][0]})² + ({y} − {corners[selected][1]})²) ≈ {g.corner.toFixed(2)}. {pt?'Ela não entra no cálculo da cor.':'It does not determine the colour.'}</p>
     </>}
-    {(help===1 || help===2 || help===6) && <>
+    {help===0 && <>
+      <code>x = 400 − 200 × {fixed[0]} − 400 × {fixed[1]} = {x}</code>
+      <code>y = 400 − 400 × {fixed[0]} + 0 × {fixed[1]} = {y}</code>
+    </>}
+    {help===1 && <>
+      <code>adj(A) × ({dx}, {dy}) → ({number(adj[0]*(x-size)+adj[1]*(y-size))}, {number(adj[2]*(x-size)+adj[3]*(y-size))})</code>
+      <code>÷ {number(det)} → ({fixed[0]}, {fixed[1]})</code>
+    </>}
+    {help===2 && <>
+      <code>{weightNames[0]} = {formulas[0]} = {fixed[0]}</code>
+      <code>{weightNames[1]} = {formulas[1]} = {fixed[1]}</code>
+      <code>{weightNames[2]} = {formulas[2]} = {fixed[2]}</code>
+    </>}
+    {(help===1 || help===6) && <>
       <code>det(A) = (−200 × 0) − (−400 × −400) = {number(det)}</code>
       <p>{whyDivide}</p>
       <code>[0, 400] / {number(det)} = [0, −0.0025]</code>
     </>}
   </>;
-  const dx = number(x-size), dy = number(y-size);
-  const formulas = [
-    '0 × ('+dx+') − 0.0025 × ('+dy+')',
-    '−0.0025 × ('+dx+') + 0.00125 × ('+dy+')',
-    '1 − '+fixed[0]+' − '+fixed[1]
-  ];
-
   function sample(e: React.PointerEvent<HTMLCanvasElement>) {
     if (locked || (e.pointerType === 'touch' && e.type === 'pointermove' && !e.buttons)) return;
     const rect = e.currentTarget.getBoundingClientRect();
@@ -167,7 +181,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
           <strong key={ch} className={'b'+ch.toLowerCase()}>{ch} {rgb[i]}</strong>
         )}</div>
         <div className="bary-read"><b style={{background:hex}}/>{hex}
-          <strong>P ({x}, {y})</strong>
+          <strong>Pixel ({x}, {y})</strong>
           <button onClick={()=>lock(!locked)}>{locked?(pt?'soltar':'resume'):(pt?'fixar':'freeze')}</button>
         </div>
       </div>
@@ -176,22 +190,28 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
         <div className="bary-matrices">
           {[A,adj,inverse].map((values,i)=><div key={i}>
             {['A','adj(A)','A⁻¹'][i]} {question(i)}
+            <small>{(pt ? ['pesos → posição','separa os pesos','posição → pesos'] : ['weights → position','separate weights','position → weights'])[i]}</small>
             <div>{values.map((v,j)=><span key={j} className={i===2?(j<2?'br':'bg'):''}>{number(v)}</span>)}</div>
           </div>)}
         </div>
-        <div>A = [R − B, G − B]</div>
+        <p>{pt?'As colunas de A mostram como ir do azul ao vermelho e do azul ao verde.':'The columns of A show how to move from blue to red and from blue to green.'}</p>
         <div>det(A) = (−200 × 0) − (−400 × −400) = {number(det)} {question(6)}</div>
         <div>A⁻¹ = adj(A) / det(A)</div>
         <h3>{pt?'pesos do pixel':'pixel weights'}</h3>
-        <div>P − B = ({x} − 400, {y} − 400) = ({dx}, {dy})</div>
-        <div>[u₁, u₂]ᵀ = A⁻¹ (P − B)</div>
+        <p>{pt?'Deslocamento = pixel − canto azul':'Offset = pixel − blue corner'}</p>
+        <div className="bary-offset">
+          <span>x = {x} − 400 = <b>{dx}</b></span>
+          <span>y = {y} − 400 = <b>{dy}</b></span>
+        </div>
+        <div>{pt?'Inversa × deslocamento':'Inverse × offset'} → <span className="br">{pt?'vermelho':'red'} {fixed[0]}</span> · <span className="bg">{pt?'verde':'green'} {fixed[1]}</span></div>
         <div id="bary-explanation" data-tone={selected === null ? undefined : channels[selected]}>
           <div className="bary-help" key={help ?? 'overview'} tabIndex={0} role="region"
             aria-label={help === null ? (pt?'Visão geral':'Overview') : titles[help]}>
-            {explanation ?? <>
-              <strong>{pt?'Como a posição vira cor?':'How does position become colour?'}</strong>
-              <p>{pt?'As duas linhas da inversa dão os pesos de R e G. O que falta para somar 1 é o peso de B.':'The two rows of the inverse give the red and green weights. Blue gets the remainder so all three add up to 1.'}</p>
-              <p>{pt?'Selecione um ? nos vértices, nas matrizes ou no determinante para explorar cada cálculo.':'Select a ? beside a corner, matrix or determinant to explore the calculation.'}</p>
+            {explanation || <>
+              <strong>{pt?'Por que inverter a matriz?':'Why do we need the inverse?'}</strong>
+              <p>{pt?'Imagine misturar 50% de vermelho, 25% de verde e 25% de azul. A matriz A usa os dois primeiros pesos para localizar o pixel (200, 200) a partir do canto azul.':'Imagine mixing 50% red, 25% green and 25% blue. Starting at the blue corner, matrix A uses the first two weights to locate pixel (200, 200).'}</p>
+              <p>{pt?'Com o mouse fazemos o caminho inverso. Sabemos onde o pixel está e queremos descobrir a mistura. A inversa recupera os pesos. A adjunta é uma etapa do cálculo da inversa.':'With the mouse we work backwards. We know where the pixel is and want to recover the mix. The inverse gives us those weights. The adjugate is a step in building that inverse.'}</p>
+              <p>{pt?'Selecione o ? de A para conferir o caminho de volta com o pixel atual.':'Select the ? beside A to check the calculation in the other direction for this pixel.'}</p>
             </>}
           </div>
         </div>
@@ -201,10 +221,10 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       <strong>{ch} {rgb[i]}</strong>
       <span>{pt?'arred':'round'}(255 × {fixed[i]})</span>
       <i/>
-      <div><b>{['u₁','u₂','u₃'][i]}</b> = {formulas[i]} = <b>{fixed[i]}</b></div>
+      <div><b>{weightNames[i]}</b> = {formulas[i]} = <b>{fixed[i]}</b></div>
     </div>)}
     <details><summary>{pt?'Como se constrói a inversa?':'How do you build the inverse?'}</summary>
-      <p>{pt?'Use B como origem. As colunas de A são os vetores de B até R e de B até G. Para A = [[a, b], [c, d]], o determinante é ad − bc. Troque a e d de posição e inverta os sinais de b e c para obter a adjunta. Divida cada elemento pelo determinante. Se ele for zero, os vértices estão alinhados e a inversa não existe.':'Use B as the origin. The columns of A point from B to R and from B to G. For A = [[a, b], [c, d]], the determinant is ad − bc. Swap a and d and negate b and c to get the adjugate. Divide every entry by the determinant. If it is zero, the vertices lie on one line and there is no inverse.'}</p>
+      <p>{pt?'Use o canto azul como origem. As colunas de A são os vetores de B até R e de B até G. Para A = [[a, b], [c, d]], o determinante é ad − bc. Troque a e d de posição e inverta os sinais de b e c para obter a adjunta. Divida cada elemento pelo determinante. Se ele for zero, os vértices estão alinhados e a inversa não existe.':'Use the blue corner as the origin. The columns of A point toward red and green. For A = [[a, b], [c, d]], the determinant is ad − bc. Swap a and d and negate b and c to get the adjugate. Divide every entry by the determinant. If it is zero, the vertices lie on one line and there is no inverse.'}</p>
     </details>
   </section>;
 }

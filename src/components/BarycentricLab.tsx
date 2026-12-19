@@ -4,6 +4,9 @@ import '../styles/barycentric.css';
 
 // Screen coordinates, with blue as the origin of the two edge vectors.
 const size = 400;
+const margin = 24;
+const extent = size + 2*margin;
+const clamp = (v: number) => Math.max(-margin, Math.min(size+margin,v));
 const A = [-200, -400, -400, 0];
 const [a,b,c,d] = A;
 const det = a*d - b*c;
@@ -16,7 +19,12 @@ function weights(x: number, y: number) {
   const dx = x - size, dy = y - size;
   const r = inverse[0]*dx + inverse[1]*dy;
   const g = inverse[2]*dx + inverse[3]*dy;
-  return [r, g, 1-r-g];
+  // Remove floating point noise at edges. Grid steps are at least 1/800.
+  return [r, g, 1-r-g].map(w => Math.abs(w)<1e-10 ? 0 : w);
+}
+
+function covers(values: number[]) {
+  return values.every(w => w >= 0);
 }
 
 function byte(weight: number) {
@@ -26,11 +34,13 @@ function byte(weight: number) {
 
 function paint(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(size+1,size+1);
-  for (let y=0; y<=size; y++) {
-    for (let x=Math.ceil((size-y)/2); x<=(size+y)/2; x++) {
-      const offset = 4*(y*(size+1)+x);
-      const [r,g,b] = weights(x,y);
+  const image = ctx.createImageData(extent+1,extent+1);
+  for (let y=-margin; y<=size+margin; y++) {
+    for (let x=-margin; x<=size+margin; x++) {
+      const values = weights(x,y);
+      if (!covers(values)) continue;
+      const offset = 4*((y+margin)*(extent+1)+x+margin);
+      const [r,g,b] = values;
       image.data.set([byte(r),byte(g),byte(b),255],offset);
     }
   }
@@ -44,16 +54,19 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   const [locked, lock] = useState(false);
   useEffect(() => { paint(canvas.current!); }, []);
   const u = weights(x,y);
-  const rgb = u.map(byte);
+  const inside = covers(u);
+  const onEdge = inside && u.includes(0);
+  const rejected = u.map((_,i) => i).filter(i => u[i]<0);
+  const rgb = inside ? u.map(byte) : [];
   const hex = '#' + rgb.map(n => n.toString(16).padStart(2,'0')).join('').toUpperCase();
   const [help, setHelp] = useState<number | null>(null);
   // The smallest possible weight step on this integer grid is 1/800.
-  const fixed = u.map(value => Math.max(0,value).toFixed(5));
+  const fixed = u.map(value => value.toFixed(5));
   const dx = number(x-size), dy = number(y-size);
   const weightNames = pt ? ['Peso vermelho','Peso verde','Peso azul'] : ['Red weight','Green weight','Blue weight'];
   const titles = pt
-    ? ['A · dos pesos à posição', 'adj(A) · como separar os pesos', 'A⁻¹ · da posição aos pesos', 'Quanto de vermelho?', 'Quanto de verde?', 'Quanto de azul?', 'De onde vem o determinante?']
-    : ['A · from weights to position', 'adj(A) · separating the weights', 'A⁻¹ · from position to weights', 'How much red?', 'How much green?', 'How much blue?', 'Where does the determinant come from?'];
+    ? ['A · dos pesos à posição', 'adj(A) · como separar os pesos', 'Por que inverter a matriz?', 'Quanto de vermelho?', 'Quanto de verde?', 'Quanto de azul?', 'De onde vem o determinante?']
+    : ['A · from weights to position', 'adj(A) · separating the weights', 'Why do we need the inverse?', 'How much red?', 'How much green?', 'How much blue?', 'Where does the determinant come from?'];
   const whyDivide = pt
     ? 'Ao multiplicar A pela adjunta, obtemos −160000 na diagonal e zero nas outras posições. Dividir pelo determinante transforma os dois valores da diagonal em 1. Assim, a inversa desfaz a transformação de A.'
     : 'Multiply A by its adjugate and you get −160000 on the diagonal and zero elsewhere. Dividing by the determinant turns both diagonal entries into 1. That makes the inverse undo exactly what A did.';
@@ -90,11 +103,15 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       corner:Math.hypot(x-cx,y-cy), formula };
   }
   const distances = channels.map((_,i) => geometry(i));
-  const g = selected === null ? null : distances[selected];
-  const percent = fixed.map(value => Number((Number(value)*100).toFixed(3)) + '%');
+  const guide = selected ?? rejected[0];
+  const g = guide === undefined ? null : distances[guide];
+  const verdict = !inside ? (pt?'Fora · ignorar':'Outside · skip') : onEdge ? (pt?'Borda · desenhar':'Edge · draw') : (pt?'Dentro · desenhar':'Inside · draw');
+  const reason = rejected.map(i => channels[i]+' '+fixed[i]+' < 0').join(' · ');
+  const signed = (v: string) => v.startsWith('-') ? '('+v+')' : v;
+  const percent = fixed.map(value => (Number(value)*100).toFixed(3) + '%');
   const colours = pt ? ['Vermelho','Verde','Azul'] : ['Red','Green','Blue'];
   const edges = pt ? ['verde–azul','vermelho–azul','vermelho–verde'] : ['green–blue','red–blue','red–green'];
-  const pixels = (n: number) => Number(n.toFixed(2));
+  const pixels = (n: number) => n.toFixed(2);
 
   function question(i: number) {
     return <button type="button" className="bary-question" data-tone={channels[i-3]} aria-label={titles[i]}
@@ -104,7 +121,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   const formulas = [
     '0 × ('+dx+') − 0.0025 × ('+dy+')',
     '−0.0025 × ('+dx+') + 0.00125 × ('+dy+')',
-    '1 − '+fixed[0]+' − '+fixed[1]
+    '1 − '+signed(fixed[0])+' − '+signed(fixed[1])
   ];
 
   const explanation = help !== null && <>
@@ -112,10 +129,10 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
     <p>{explanations[help]}</p>
     {g && selected !== null && <>
       <p>{pt?'Divida a distância até o lado oposto pela altura total a partir desse vértice.':'Divide the distance to the opposite edge by the full height from this corner.'}</p>
-      <code>{pt?'Distância':'Distance'} = {selected===0 ? g.formula : '('+g.formula+') / √5'} ≈ {g.distance.toFixed(2)}</code>
+      <code>{pt?'Distância orientada':'Signed distance'} = {selected===0 ? g.formula : '('+g.formula+') / √5'} ≈ {g.distance.toFixed(2)}</code>
       <code>{pt?'Altura':'Height'} = {selected===0 ? '400' : '800 / √5 ≈ '+g.height.toFixed(2)}</code>
       <code>{pt?'Peso':'Weight'} = {g.numerator} / {g.max} = {fixed[selected]} = {percent[selected]}</code>
-      <code>{channels[selected]} = {pt?'arred':'round'}(255 × {fixed[selected]}) = {rgb[selected]}</code>
+      {inside ? <code>{channels[selected]} = {pt?'arred':'round'}(255 × {fixed[selected]}) = {rgb[selected]}</code> : <code>{reason} → {verdict}</code>}
       {selected !== 0 && <p>{pt?'O lado inclinado avança 1 unidade na horizontal para cada 2 na vertical. A perpendicular tem direção de comprimento √(2² + 1²) = √5. Dividimos por esse comprimento para medir a distância. O fator √5 se cancela na razão.':'The sloping edge runs 1 unit across for every 2 down. A perpendicular step goes 2 across and 1 vertically, so its length is √(2² + 1²) = √5. Dividing by this length converts the formula to distance. Both distances include the same factor, so it cancels.'}</p>}
       <p>{pt?'Para comparar, a distância direta até o vértice é':'For comparison, the straight-line distance to the corner is'} √(({x} − {corners[selected][0]})² + ({y} − {corners[selected][1]})²) ≈ {g.corner.toFixed(2)}. {pt?'Ela não entra no cálculo da cor.':'It does not determine the colour.'}</p>
     </>}
@@ -128,6 +145,7 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
       <code>÷ {number(det)} → ({fixed[0]}, {fixed[1]})</code>
     </>}
     {help===2 && <>
+      <p>{pt?'Por exemplo, 50% de vermelho, 25% de verde e 25% de azul levam ao pixel (200, 200). A inversa recupera essa mistura a partir da posição.':'For example, 50% red, 25% green and 25% blue lead to pixel (200, 200). The inverse recovers that mix from the position.'}</p>
       <code>{weightNames[0]} = {formulas[0]} = {fixed[0]}</code>
       <code>{weightNames[1]} = {formulas[1]} = {fixed[1]}</code>
       <code>{weightNames[2]} = {formulas[2]} = {fixed[2]}</code>
@@ -142,11 +160,9 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
   function sample(e: React.PointerEvent<HTMLCanvasElement>) {
     if (locked || (e.pointerType === 'touch' && e.type === 'pointermove' && !e.buttons)) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = Math.round(size*(e.clientX-rect.left)/rect.width);
-    const py = Math.round(size*(e.clientY-rect.top)/rect.height);
-    if (py < 0 || py > size || Math.abs(2*px-size) > py+2) return;
-    const edge = Math.ceil((size-py)/2);
-    setPoint([Math.min(size-edge,Math.max(edge,px)),py]);
+    const px = Math.round((extent+1)*(e.clientX-rect.left)/rect.width - margin - 0.5);
+    const py = Math.round((extent+1)*(e.clientY-rect.top)/rect.height - margin - 0.5);
+    setPoint([clamp(px),clamp(py)]);
   }
 
   function keyboard(e: React.KeyboardEvent) {
@@ -155,45 +171,52 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
     e.preventDefault();
     const step = e.shiftKey ? 10 : 1;
-    const py = Math.max(0,Math.min(size,y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)));
+    const py = clamp(y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0));
     const px = x+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0);
-    const edge = Math.ceil((size-py)/2);
-    setPoint([Math.min(size-edge,Math.max(edge,px)),py]);
+    setPoint([clamp(px),py]);
   }
 
   return <section id="barycentric" className="lyrics-experiment bary" onKeyDown={e => { if (e.key === 'Escape') setHelp(null); }}>
     <p className="eyebrow">{pt?'COMPUTAÇÃO GRÁFICA / ÁLGEBRA LINEAR':'GRAPHICS / LINEAR ALGEBRA'}</p>
     <h2>{pt?'interpolação baricêntrica':'barycentric interpolation'}</h2>
-    <p>{pt?'Cada vértice contribui com uma cor. Mova o cursor, toque ou use as setas para ver a mistura. Clique para fixar.':'Each vertex contributes one colour. Hover, tap or use the arrow keys to explore the mix. Click to freeze.'}</p>
+    <p>{pt?'Mova o cursor, toque ou use as setas para atravessar uma borda e ver quais pixels são desenhados. Clique para fixar.':'Hover, tap or use the arrow keys to cross an edge and see which pixels get drawn. Click to freeze.'}</p>
     <div className="bary-grid">
       <div className="bary-left">
         <div className="bary-plot">
           <span>R (200, 0) {question(3)}</span>
           <div className="bary-plane">
-            <canvas width={401} height={401} ref={canvas} tabIndex={0}
+            <canvas width={extent+1} height={extent+1} ref={canvas} tabIndex={0}
               aria-label={pt?'Triângulo RGB. Use as setas para mover o ponto.':'RGB triangle. Use arrow keys to move the point.'}
               onPointerMove={sample} onPointerDown={sample} onKeyDown={keyboard}
-              onClick={e => { const rect = e.currentTarget.getBoundingClientRect();
-                const horizontal = Math.abs(2*(e.clientX-rect.left)/rect.width-1);
-                if ((e.nativeEvent as PointerEvent).pointerType === 'mouse' && horizontal <= (e.clientY-rect.top)/rect.height + 0.005) lock(!locked); }}/>
-            {g && <svg key={selected} className="bary-distance" viewBox="0 0 400 400" aria-hidden="true">
-              <line x1={x} y1={y} x2={g.footX} y2={g.footY} stroke="white" strokeWidth="2.5" strokeDasharray="6 4"/>
-              <circle cx={g.footX} cy={g.footY} r="4" fill="white"/>
-            </svg>}
-            <i style={{left:x/4+'%',top:y/4+'%'}}/>
+              onClick={e => { if ((e.nativeEvent as PointerEvent).pointerType === 'mouse') lock(!locked); }}/>
+            <svg className="bary-distance" viewBox={`-${margin+.5} -${margin+.5} ${extent+1} ${extent+1}`} aria-hidden="true">
+              {rejected.map(i => {
+                const [ax,ay] = corners[(i+1)%3], [bx,by] = corners[(i+2)%3];
+                return <line key={i} x1={ax} y1={ay} x2={bx} y2={by} stroke="var(--accent)" strokeWidth="4"/>;
+              })}
+              {g && <g key={guide}>
+                <line x1={x} y1={y} x2={g.footX} y2={g.footY} stroke="white" strokeWidth="2.5" strokeDasharray="6 4"/>
+                <circle cx={g.footX} cy={g.footY} r="4" fill="white"/>
+              </g>}
+            </svg>
+            <i className={inside?'':'bary-outside'} style={{left:(x+margin+.5)*100/(extent+1)+'%',top:(y+margin+.5)*100/(extent+1)+'%'}}/>
           </div>
           <div><span>G (0, 400) {question(4)}</span><span>B (400, 400) {question(5)}</span></div>
         </div>
-        <div className="bary-read"><b style={{background:hex}}/>{hex}
-          <strong>Pixel ({x}, {y})</strong>
+        <div className="bary-read"><b style={{background:inside?hex:'transparent'}}/><span>{inside?hex:'—'}</span>
+          <strong>Pixel (<span>{x}</span>, <span>{y}</span>)</strong>
           <button onClick={()=>lock(!locked)}>{locked?(pt?'soltar':'resume'):(pt?'fixar':'freeze')}</button>
+        </div>
+        <div className="bary-verdict" data-skip={!inside}>
+          <strong>{verdict}</strong>
+          <span>{inside ? (pt?'Todos os pesos ≥ 0':'All weights ≥ 0') : reason}</span>
         </div>
         <div className="bary-mix">
           {distances.map(({distance,height},i) =>
             <div className={'bary-meter b'+channels[i].toLowerCase()} key={channels[i]}>
-              <div><strong>{colours[i]}</strong><b>{percent[i]}</b><span>{rgb[i]} / 255</span></div>
-              <div className="bary-track"><i style={{width:percent[i]}}/></div>
-              <small>{pixels(distance)} {pt?'px do lado':'px from the'} {edges[i]}{pt?'':' edge'} · {pt?'altura':'height'} {pixels(height)} px</small>
+              <div><strong>{colours[i]}</strong><b>{percent[i]}</b><span>{inside ? rgb[i]+' / 255' : '—'}</span></div>
+              <div className="bary-track"><i style={{width:inside ? percent[i] : '0%'}}/></div>
+              <small><span>{pixels(Math.abs(distance))}</span><span>{pt?'px do lado':'px from the'} {edges[i]}{pt?'':' edge'} · {pt?'altura':'height'} {pixels(height)} px</span></small>
             </div>)}
         </div>
       </div>
@@ -210,33 +233,34 @@ export default function BarycentricLab({ locale }: { locale: Locale }) {
         <p>{pt?'Base × altura = 400 × 400 = 160000 px². Isso equivale ao dobro da área do triângulo. A ordem das colunas dá o sinal negativo.':'Base × height = 400 × 400 = 160000 px², twice the triangle’s area. The column order gives the negative sign.'}</p>
         <div>A⁻¹ = adj(A) / det(A)</div>
         <h3>{pt?'pesos do pixel':'pixel weights'}</h3>
-        <p>{pt?'A partir do canto azul':'From the blue corner'} · {size-x} {pt?'px à esquerda':'px left'} · {size-y} {pt?'px acima':'px up'}</p>
+        <p>{pt?'A partir do canto azul':'From the blue corner'} · {Math.abs(size-x)} {x<=size?(pt?'px à esquerda':'px left'):(pt?'px à direita':'px right')} · {Math.abs(size-y)} {y<=size?(pt?'px acima':'px up'):(pt?'px abaixo':'px down')}</p>
         <div className="bary-offset">
           <span>Δx = {x} − 400 = <b>{dx} px</b></span>
           <span>Δy = {y} − 400 = <b>{dy} px</b></span>
         </div>
         <div className="bary-weights">{channels.map((ch,i) =>
-          <div key={ch} className={'b'+ch.toLowerCase()}>
+          <div key={ch} className={'b'+ch.toLowerCase()} data-negative={u[i]<0}>
             <strong>{colours[i]}</strong><span>{fixed[i]}</span><b>{percent[i]}</b>
           </div>)}</div>
         <p>{pt?'A inversa calcula vermelho e verde. O azul completa 100%.':'The inverse gives red and green. Blue brings the total to 100%.'}</p>
-        <div className="bary-remainder">{colours[2]} = 100% − {percent[0]} − {percent[1]} = <b>{percent[2]}</b></div>
+        <div className="bary-remainder">{colours[2]} = 100% − {signed(percent[0])} − {signed(percent[1])} = <b>{percent[2]}</b></div>
         <div id="bary-explanation" data-tone={selected === null ? undefined : channels[selected]}>
           <div className="bary-help" key={help ?? 'overview'} tabIndex={0} role="region"
             aria-label={help === null ? (pt?'Visão geral':'Overview') : titles[help]}>
             {explanation || <>
-              <strong>{pt?'Por que inverter a matriz?':'Why do we need the inverse?'}</strong>
-              <p>{pt?'Imagine misturar 50% de vermelho, 25% de verde e 25% de azul. A matriz A usa os dois primeiros pesos para localizar o pixel (200, 200) a partir do canto azul.':'Imagine mixing 50% red, 25% green and 25% blue. Starting at the blue corner, matrix A uses the first two weights to locate pixel (200, 200).'}</p>
-              <p>{pt?'Com o mouse fazemos o caminho inverso. Sabemos onde o pixel está e queremos descobrir a mistura. A inversa recupera os pesos. A adjunta é uma etapa do cálculo da inversa.':'With the mouse we work backwards. We know where the pixel is and want to recover the mix. The inverse gives us those weights. The adjugate is a step in building that inverse.'}</p>
-              <p>{pt?'Selecione o ? de A para conferir o caminho de volta com o pixel atual.':'Select the ? beside A to check the calculation in the other direction for this pixel.'}</p>
+              <strong>{pt?'Este pixel será desenhado?':'Will this pixel be drawn?'}</strong>
+              <p>{pt?'Cada peso vale zero no lado oposto ao vértice daquela cor. Ao cruzar esse lado, o peso fica negativo. Basta um peso negativo para o triângulo deixar o pixel intacto.':'Each weight is zero on the edge opposite its corner. Cross that edge and the weight turns negative. One negative weight is enough for the triangle to leave the pixel untouched.'}</p>
+              <code>{fixed.map((v,i)=>channels[i]+' '+v+(u[i]<0?' < 0':' ≥ 0')).join(' · ')}</code>
+              <p>{inside ? (onEdge ? (pt?'Zero conta. Esta demonstração inclui os pixels da borda.':'Zero counts. This demo includes pixels on the edge.') : (pt?'Os três pesos são positivos. O pixel recebe a cor da mistura.':'All three weights are positive. The pixel gets the mixed colour.')) :
+                (pt?'Você passou do lado ':'You crossed the ')+rejected.map(i=>edges[i]).join(' / ')+(pt?'. Nenhum valor RGB é gravado.': ' edge. No RGB value is written.')}</p>
             </>}
           </div>
         </div>
       </div>
     </div>
     {channels.map((ch,i)=><div className={'bary-row b'+ch.toLowerCase()} key={ch}>
-      <strong>{ch} {rgb[i]}</strong>
-      <span>{pt?'arred':'round'}(255 × {fixed[i]})</span>
+      <strong>{ch} {inside?rgb[i]:'—'}</strong>
+      <span>{inside ? (pt?'arred':'round')+'(255 × '+fixed[i]+')' : (pt?'sem cor':'no colour')}</span>
       <i/>
       <div><b>{weightNames[i]}</b> = {formulas[i]} = <b>{fixed[i]}</b></div>
     </div>)}

@@ -84,8 +84,8 @@ test('shared interface copy stays localized across every published page', () => 
     assert(!((english ? leakedPortuguese : leakedEnglish).test(html)), `Mixed interface language at ${route}`);
     assert(html.includes(`aria-label="Ricardo Malosso — ${english ? 'portfolio' : 'portfólio'}"`), route);
   }
-  assert(fs.readFileSync(outputFor('/pt-br/examples/contrast/'), 'utf8').includes('6,34'));
-  assert(fs.readFileSync(outputFor('/en/examples/contrast/'), 'utf8').includes('6.34'));
+  assert(fs.readFileSync(outputFor('/pt-br/experiments/contrast/'), 'utf8').includes('6,34'));
+  assert(fs.readFileSync(outputFor('/en/experiments/contrast/'), 'utf8').includes('6.34'));
 });
 
 test('résumé routes include localized content and both downloadable PDFs', () => {
@@ -194,11 +194,16 @@ test('lyrics template is accepted in blog posts and normalizes YouTube URLs', ()
  assert.equal(reference.notes['#note-example'],'**Content** (example).');
  });
 
-test('localized galleries link to each standalone example and its thumbnail', () => {
+test('localized galleries link to each standalone experiment and its thumbnail', () => {
   for (const locale of ['en','pt-br']) {
-    const gallery = fs.readFileSync(outputFor('/' + locale + '/examples/'), 'utf8');
+    const gallery = fs.readFileSync(outputFor('/' + locale + '/experiments/'), 'utf8');
+    assert(gallery.includes(locale === 'en' ? 'experiments' : 'experimentos'));
+    for (const slug of ['', 'barycentric/', 'lyrics/', 'whisper/', 'contrast/']) {
+      const oldPage = fs.readFileSync(outputFor('/' + locale + '/examples/' + slug), 'utf8');
+      assert(oldPage.includes('location.replace("' + base + locale + '/experiments/' + slug + '"'));
+    }
     for (const slug of ['barycentric','lyrics','whisper','contrast']) {
-      const route = '/' + locale + '/examples/' + slug + '/';
+      const route = '/' + locale + '/experiments/' + slug + '/';
       assert(routes.includes(route));
       assert(gallery.includes(route));
       assert(gallery.includes('/previews/' + slug + '.svg'));

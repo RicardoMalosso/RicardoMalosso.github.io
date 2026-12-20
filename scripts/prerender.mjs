@@ -27,10 +27,9 @@ for (const route of routes) {
 }
 const legacyRedirect = String.raw`<script>if (/^\/pacblog(?:\/|$)/i.test(location.pathname)) location.replace(location.pathname.replace(/^\/pacblog(?=\/|$)/i, '').replace(/^$/, '/') + location.search + location.hash);</script>`;
 fs.writeFileSync('dist/404.html', page('/pt-br/page-not-found/', true).replace('<head>', '<head>' + legacyRedirect));
-// Keep previously shared PacBlog links working after moving to the domain root.
-for (const route of routes) {
+function writeRedirect(from, route) {
   const target = publicPath(route);
-  const output = path.join('dist', 'PacBlog', route, 'index.html');
+  const output = path.join('dist', from, 'index.html');
   fs.mkdirSync(path.dirname(output), { recursive: true });
   fs.writeFileSync(output, `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"/>
@@ -40,6 +39,12 @@ for (const route of routes) {
 <script>location.replace(${JSON.stringify(target)} + location.search + location.hash);</script>
 <noscript><meta http-equiv="refresh" content="0;url=${escape(target)}"/></noscript>
 </head><body><p>This page has moved. <a href="${escape(target)}">Continue to the page</a>.</p></body></html>`);
+}
+for (const route of routes) {
+  writeRedirect('/PacBlog' + route, route);
+  if (/^\/(en|pt-br)\/experiments\//.test(route)) {
+    writeRedirect(route.replace('/experiments/', '/examples/'), route);
+  }
 }
 fs.writeFileSync('dist/.nojekyll', '');
 fs.writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map(route => `<url><loc>${absolute(route)}</loc></url>`).join('')}</urlset>`);

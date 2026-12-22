@@ -23,6 +23,8 @@ snapshots live in `public.content_releases`. Do not edit the old normalized tabl
 expecting the release-based build to change. Never rerun initial imports on a
 populated database. Preserve every locale, timestamp, note, slug and music asset.
 
+For blog articles and subtitled videos, follow [BLOG_POSTING.md](BLOG_POSTING.md).
+
 Before creating or editing music content, read [docs/music-posts.md](docs/music-posts.md)
 for supported formatting, then use the admin API document format. For
 context-heavy music posts, use the latest [Racionais post](https://ricardomalosso.github.io/en/music/to-ouvindo-alguem-me-chamar/)

@@ -21,7 +21,7 @@ function youtubeApi(): Promise<YTNamespace> {
   return apiPromise!;
 }
 export type MusicPlayerConfig = { youtubeId: string; subtitles?: { en: string; 'pt-br': string }; subtitleText?: { en: string; 'pt-br': string }; lrc?: string; lyricLabel?: string; offsetMs?: number };
-export default function LyricsPlayer({ config, onDuration, lyricNotes = [], originalLanguage = 'pt-BR' }: { lyricNotes?: LyricNote[]; originalLanguage?: string; config: MusicPlayerConfig; onDuration?: (duration: number) => void }) {
+export default function LyricsPlayer({ videoPost = false, config, onDuration, lyricNotes = [], originalLanguage = 'pt-BR' }: { videoPost?: boolean; lyricNotes?: LyricNote[]; originalLanguage?: string; config: MusicPlayerConfig; onDuration?: (duration: number) => void }) {
   const annotated = (text: string, start: number, language: 'en' | 'pt-br') => {
     const notes = lyricNotes.filter(n => n.language === language && Math.abs(n.time.split(':').reduce((a, v) => a * 60 + Number(v), 0) - start) < 0.005);
     const parts: React.ReactNode[] = []; let cursor = 0;
@@ -39,7 +39,9 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const ptLocale = i18n.language.toLowerCase().startsWith('pt');
-  const fullscreenLabel = fullscreen ? (ptLocale ? 'Sair da tela cheia' : 'Exit fullscreen') : (ptLocale ? 'Tela cheia com letras' : 'Fullscreen with lyrics');
+  const fullscreenLabel = fullscreen ? (ptLocale ? 'Sair da tela cheia' : 'Exit fullscreen') : videoPost
+    ? (ptLocale ? 'Tela cheia' : 'Fullscreen')
+    : (ptLocale ? 'Tela cheia com letras' : 'Fullscreen with lyrics');
   useEffect(() => {
     const changed = () => {
       const active = document.fullscreenElement === videoShell.current;
@@ -105,7 +107,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
       } catch { state.resume = false; }
     }
   };
-  const [rows, setRows] = useState<LyricRow[]>(() => config.subtitleText ? alignLyrics(parseLrc(config.subtitleText['pt-br']), parseLrc(config.subtitleText.en)) : []); const [loadError, setLoadError] = useState('');
+  const [rows, setRows] = useState<LyricRow[]>(() => config.subtitleText ? alignLyrics(parseLrc(config.subtitleText['pt-br'], videoPost), parseLrc(config.subtitleText.en, videoPost)) : []); const [loadError, setLoadError] = useState('');
   const [playerError, setPlayerError] = useState(false); const [ready, setReady] = useState(false);
   const [time, setTime] = useState(0); const [duration, setDuration] = useState(0); const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(100); const [muted, setMuted] = useState(false);
@@ -121,7 +123,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
     const controller = new AbortController(); setRows([]); setLoadError('');
     if (config.lrc !== undefined) { setRows(parseLrc(config.lrc).map(cue => ({ start: cue.start, end: cue.end, pt: cue }))); return () => controller.abort(); }
     if (config.subtitleText) {
-      const pt = parseLrc(config.subtitleText['pt-br']); const en = parseLrc(config.subtitleText.en);
+      const pt = parseLrc(config.subtitleText['pt-br'], videoPost); const en = parseLrc(config.subtitleText.en, videoPost);
       setRows(alignLyrics(pt, en));
       if (!pt.length || !en.length) setLoadError('lyricsLoadError');
       return () => controller.abort();
@@ -131,7 +133,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
     const read = async (path: string): Promise<Cue[]> => {
       const result = await fetch(`${base}${path}`, { signal: controller.signal });
       if (!result.ok) throw Error('subtitle unavailable');
-      const cues = parseLrc(await result.text());
+      const cues = parseLrc(await result.text(), videoPost);
       if (!cues.length) throw Error('no timed lyrics');
       return cues;
     };
@@ -143,7 +145,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
       if (results.some(r => r.status === 'rejected') || !pt.length || !en.length) setLoadError('lyricsLoadError');
     });
     return () => controller.abort();
-  }, [config.subtitles?.en, config.subtitles?.['pt-br'], config.subtitleText?.en, config.subtitleText?.['pt-br'], config.lrc]);
+  }, [config.subtitles?.en, config.subtitles?.['pt-br'], config.subtitleText?.en, config.subtitleText?.['pt-br'], config.lrc, videoPost]);
 
   useEffect(() => {
     let cancelled = false; let instance: Player | null = null; setPlayerError(false); setReady(false);
@@ -159,7 +161,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
             setPlaying(event.data === 1);
             // An explicit play while a note is open overrides its pending auto-resume.
             if (event.data === 1 && notePlayback.current.open > 0) notePlayback.current.resume = false;
-            if (event.data === 1 && !started.current) { started.current = true; if (document.fullscreenElement !== videoShell.current) lyricsHeader.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+            if (event.data === 1 && !started.current) { started.current = true; if (document.fullscreenElement !== videoShell.current) (videoPost ? videoShell : lyricsHeader).current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
           },
           onError: () => { if (!cancelled) setPlayerError(true); },
         },
@@ -167,7 +169,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
       player.current = instance;
     }).catch(() => { if (!cancelled) setPlayerError(true); });
     return () => { cancelled = true; instance?.destroy(); if (player.current === instance) player.current = null; };
-  }, [config.youtubeId]);
+  }, [config.youtubeId, videoPost]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -254,42 +256,57 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
   };
   const changeVolume = (value: number) => { const p = player.current; if (!p || !ready) return; volumeLockUntil.current = Date.now() + 1000; p.setVolume(value); if (value > 0 && p.isMuted()) p.unMute(); setVolume(value); setMuted(value === 0); };
   const toggleMute = () => { const p = player.current; if (!p || !ready) return; volumeLockUntil.current = Date.now() + 1000; if (p.isMuted() || p.getVolume() === 0) { if (p.getVolume() === 0) { p.setVolume(50); setVolume(50); } p.unMute(); setMuted(false); } else { p.mute(); setMuted(true); } };
-  return <section className="music-player" aria-label={t('lyricsPlayer')}>
+  const [track, setTrack] = useState<'pt' | 'en' | 'off'>(ptLocale ? 'pt' : 'en');
+  useEffect(() => { setTrack(ptLocale ? 'pt' : 'en'); }, [ptLocale]);
+  const cue = track === 'off' ? undefined : rows[current]?.[track];
+  const caption = cue && adjustedTime < cue.end ? cue.text : '';
+  return <section className="music-player" aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     <div className="player-layout">
       <div ref={videoShell} className="youtube-shell"><div ref={mount} className="youtube-mount"/>
         <button ref={fullscreenButton} className="lyrics-fullscreen-button" type="button" onClick={toggleFullscreen} aria-label={fullscreenLabel} aria-pressed={fullscreen}>{fullscreen ? '⤡' : '⤢'} {fullscreenLabel}</button>
         {fullscreenError && <p className="fullscreen-error" role="status">{ptLocale ? 'Tela cheia indisponível neste navegador.' : 'Fullscreen is unavailable in this browser.'}</p>}
-        {fullscreen && <div className="fullscreen-lyrics" aria-label={t('lyricsPlayer')}>
+        {videoPost && <>
+          <select className="video-track" aria-label={t('subtitles')}
+            value={track} onChange={event => setTrack(event.target.value as typeof track)}>
+            <option value="en">English</option>
+            <option value="pt">Português</option>
+            <option value="off">{ptLocale ? 'Sem legendas' : 'Off'}</option>
+          </select>
+          {track !== 'off' && <div className="video-caption" lang={track === 'en' ? 'en' : originalLanguage}>
+            {caption && <span>{caption}</span>}
+          </div>}
+        </>}
+        {fullscreen && !videoPost && <div className="fullscreen-lyrics" aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
           {rows.slice(Math.max(0, center - 1), center + 2).map((row) => <div key={row.start} className={rows[current] === row ? 'fullscreen-lyric is-current' : 'fullscreen-lyric'}>
             {config.lrc === undefined && <span lang="en">{row.en?.text || ''}</span>}
             <span lang={config.lrc === undefined ? originalLanguage : undefined}>{row.pt?.text || ''}</span>
           </div>)}
-          {loadError && <p role="status">{t(loadError)}</p>}
+          {loadError && <p role="status">{t(videoPost ? 'captionError' : loadError)}</p>}
         </div>}<noscript><a href={`https://www.youtube.com/watch?v=${config.youtubeId}`}>{t('watchOnYoutube')} ↗</a></noscript>{playerError && <p className="player-error">{t('videoError')} <a href={`https://www.youtube.com/watch?v=${config.youtubeId}`}>{t('watchOnYoutube')} ↗</a></p>}</div>
-      <div className="music-controls"><div className="control-top"><button className="play-control" onClick={toggle} disabled={!ready || playerError} aria-label={t(playing ? 'pauseAudio' : 'playAudio')}>{playing ? 'Ⅱ' : '▶'}</button><div><strong>{t('videoPlayback')}</strong><p>{t('keyboardHelp')}</p></div></div><label className="sr-only" htmlFor="music-seek">{t('seek')}</label><input id="music-seek" className="music-seek" type="range" min={0} max={duration || 0} step="0.1" disabled={!ready || !duration} value={Math.min(shownTime, duration || 0)} onPointerDown={() => {setScrubTime(time);setScrubbing(true);}} onChange={e => { const value = Number(e.target.value); setScrubTime(value); if (!scrubbing) seek(value); }} onPointerUp={e => { seek(Number(e.currentTarget.value));setScrubbing(false); }} onPointerCancel={() => setScrubbing(false)}/><div className="player-times mono"><span>{formatTime(shownTime)}</span><span>{formatTime(duration)}</span></div><div className="volume-controls"><button type="button" className="volume-mute" onClick={toggleMute} disabled={!ready || playerError} aria-label={t(muted || volume === 0 ? 'unmute' : 'mute')} aria-pressed={muted || volume === 0}>{muted || volume === 0 ? '🔇' : '🔊'}</button><label htmlFor="music-volume">{t('volume')}</label><input id="music-volume" type="range" min={0} max={100} step={1} value={muted ? 0 : volume} disabled={!ready || playerError} onChange={e => changeVolume(Number(e.target.value))}/><span className="mono">{muted ? 0 : volume}%</span></div>
+      {!videoPost && <div className="music-controls"><div className="control-top"><button className="play-control" onClick={toggle} disabled={!ready || playerError} aria-label={t(playing ? 'pauseAudio' : 'playAudio')}>{playing ? 'Ⅱ' : '▶'}</button><div><strong>{t('videoPlayback')}</strong><p>{t('keyboardHelp')}</p></div></div><label className="sr-only" htmlFor="music-seek">{t('seek')}</label><input id="music-seek" className="music-seek" type="range" min={0} max={duration || 0} step="0.1" disabled={!ready || !duration} value={Math.min(shownTime, duration || 0)} onPointerDown={() => {setScrubTime(time);setScrubbing(true);}} onChange={e => { const value = Number(e.target.value); setScrubTime(value); if (!scrubbing) seek(value); }} onPointerUp={e => { seek(Number(e.currentTarget.value));setScrubbing(false); }} onPointerCancel={() => setScrubbing(false)}/><div className="player-times mono"><span>{formatTime(shownTime)}</span><span>{formatTime(duration)}</span></div><div className="volume-controls"><button type="button" className="volume-mute" onClick={toggleMute} disabled={!ready || playerError} aria-label={t(muted || volume === 0 ? 'unmute' : 'mute')} aria-pressed={muted || volume === 0}>{muted || volume === 0 ? '🔇' : '🔊'}</button><label htmlFor="music-volume">{t('volume')}</label><input id="music-volume" type="range" min={0} max={100} step={1} value={muted ? 0 : volume} disabled={!ready || playerError} onChange={e => changeVolume(Number(e.target.value))}/><span className="mono">{muted ? 0 : volume}%</span></div>
         <label className="pause-on-hover-toggle"><input type="checkbox" checked={pauseOnLyricHover} onChange={e => changePauseOnLyricHover(e.target.checked)}/>{t('pauseOnLyricHover')}</label>
-        {!ready && !playerError && <p className="player-status">{t('loadingPlayer')}</p>}</div>
+        {!ready && !playerError && <p className="player-status">{t('loadingPlayer')}</p>}</div>}
     </div>
-    <div ref={lyricsHeader} className="lyric-controls"><div className="lyric-column-headings"><span>{t('timestamp')}</span>{config.lrc !== undefined ? <><span></span><span>{config.lyricLabel || t('lyricsPlayer')}</span></> : <><span>🇨🇦 English</span>{originalLanguage === 'es-PR' ? <span className="mixed-lyrics-heading">🇵🇷/🇧🇷 Español/Portuguese</span> : <span>🇧🇷 Português</span>}</>}</div>{expanded && !following && <button onClick={() => setFollowing(true)}>{t('followLine')}</button>}</div>
-    {loadError && <p className="notice" role="status">{t(loadError)}</p>}
+    <div ref={lyricsHeader} className="lyric-controls"><div className="lyric-column-headings"><span>{t('timestamp')}</span>{config.lrc !== undefined ? <><span></span><span>{config.lyricLabel || t(videoPost ? 'subtitles' : 'lyricsPlayer')}</span></> : <><span>🇨🇦 English</span>{originalLanguage === 'es-PR' ? <span className="mixed-lyrics-heading">🇵🇷/🇧🇷 Español/Portuguese</span> : <span>🇧🇷 Português</span>}</>}</div>{expanded && !following && <button onClick={() => setFollowing(true)}>{t(videoPost ? 'followCaption' : 'followLine')}</button>}</div>
+    {loadError && <p className="notice" role="status">{t(videoPost ? 'captionError' : loadError)}</p>}
     <div ref={lyricsRef} className={`synced-lyrics ${expanded ? 'is-expanded' : 'is-compact'}`} onMouseDown={startLyricSelection} onMouseMove={e => {
       const selection = window.getSelection();
       if (e.buttons === 1 && selection && !selection.isCollapsed && e.currentTarget.contains(selection.anchorNode)) {
         draggingLyrics.current = true;
       }
-    }} onCopy={copyLyrics} onWheel={stopFollowing} onTouchMove={stopFollowing} onKeyDown={e => {if (['PageUp','PageDown','Home','End'].includes(e.key)) stopFollowing();}} tabIndex={expanded ? 0 : undefined} aria-label={t('lyricsPlayer')}>
+    }} onCopy={copyLyrics} onWheel={stopFollowing} onTouchMove={stopFollowing} onKeyDown={e => {if (['PageUp','PageDown','Home','End'].includes(e.key)) stopFollowing();}} tabIndex={expanded ? 0 : undefined} aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
       <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
         if (e.detail && draggingLyrics.current) return;
         seek(videoTimeForLyric(row.start, offsetMs));
         setFollowing(true);
       }} aria-label={`${formatTime(videoTimeForLyric(row.start, offsetMs))} ${row.en?.text || ''} ${row.pt?.text || ''}`}><span className="sync-time mono">{formatTime(videoTimeForLyric(row.start, offsetMs))}</span><span className="sync-en" lang="en">{annotated(row.en?.text || '', row.en?.start ?? row.start, 'en')}</span><span className={originalLanguage === 'es-PR' ? 'sync-pt mixed-lyrics-text' : 'sync-pt'} lang={config.lrc === undefined ? originalLanguage : undefined}>{annotated(row.pt?.text || '', row.pt?.start ?? row.start, 'pt-br')}</span></div>)}
-      {!rows.length && !loadError && <p className="player-status">{t(config.lrc !== undefined ? 'chooseSyncedLyrics' : 'loadingLyrics')}</p>}
+      {!rows.length && !loadError && <p className="player-status">{t(videoPost ? 'loadingCaptions' : config.lrc !== undefined ? 'chooseSyncedLyrics' : 'loadingLyrics')}</p>}
     </div>
-    <div className="lyrics-sync" role="group" aria-label={t('syncPrompt')}>
-      <span>{t('syncPrompt')}</span>
-      <button type="button" onClick={() => setOffsetMs(value => value + 100)}>{t('lyricsEarly')}</button>
-      <button type="button" onClick={() => setOffsetMs(value => value - 100)}>{t('lyricsLate')}</button>
-      <output className="mono" aria-label={t('syncOffset')} aria-live="polite">{offsetMs > 0 ? '+' : ''}{offsetMs} ms</output>
+    <div className="lyrics-sync" role="group" aria-label={t(videoPost ? 'videoSync' : 'syncPrompt')}>
+      <span>{t(videoPost ? 'videoSync' : 'syncPrompt')}</span>
+      <button type="button" onClick={() => setOffsetMs(value => value + 100)}>{t(videoPost ? 'videoEarly' : 'lyricsEarly')}</button>
+      <button type="button" onClick={() => setOffsetMs(value => value - 100)}>{t(videoPost ? 'videoLate' : 'lyricsLate')}</button>
+      <output className="mono" aria-label={t(videoPost ? 'videoOffset' : 'syncOffset')} aria-live="polite">{offsetMs > 0 ? '+' : ''}{offsetMs} ms</output>
       {offsetMs !== defaultOffsetMs && <button type="button" onClick={() => setOffsetMs(defaultOffsetMs)}>{t('syncReset')}</button>}
     </div>
     <div className="player-footer">
@@ -298,7 +315,7 @@ export default function LyricsPlayer({ config, onDuration, lyricNotes = [], orig
         {scriptMessage && <p className="player-caption">{t('keyboardExplanation')}</p>}
       </div>
       <button type="button" className="lyrics-view-toggle" onClick={() => { setExpanded(x => !x); setFollowing(true); }} aria-expanded={expanded}>
-        {t(expanded ? 'compactLyrics' : 'expandLyrics')}
+        {t(videoPost ? (expanded ? 'threeLines' : 'showTranscript') : (expanded ? 'compactLyrics' : 'expandLyrics'))}
       </button>
     </div>
   </section>;

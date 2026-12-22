@@ -259,7 +259,43 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
   const [track, setTrack] = useState<'pt' | 'en' | 'off'>(ptLocale ? 'pt' : 'en');
   useEffect(() => { setTrack(ptLocale ? 'pt' : 'en'); }, [ptLocale]);
   const cue = track === 'off' ? undefined : rows[current]?.[track];
-  const caption = cue && adjustedTime < cue.end ? cue.text : '';
+  const captionBox = useRef<HTMLDivElement>(null);
+  const [pairs, setPairs] = useState<Map<number, [string, string]>>(new Map());
+  useEffect(() => {
+    const box = captionBox.current;
+    if (!videoPost || !box || track === 'off') return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return;
+    // Pair adjacent cues only in the overlay. Seeking and transcript timing stay exact.
+    let lastLayout = '';
+    const layout = () => {
+      const style = getComputedStyle(box);
+      const width = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        - parseFloat(style.fontSize) * .7;
+      const font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      if (lastLayout === width + font) return;
+      lastLayout = width + font;
+      ctx.font = font;
+      const next = new Map<number, [string, string]>();
+      for (let i = 0; i + 1 < rows.length; i++) {
+        const a = rows[i][track], b = rows[i + 1][track];
+        if (!a || !b || a.end !== b.start || b.end - a.start > 7) continue;
+        if (a.text.startsWith('[') || b.text.startsWith('[')) continue;
+        if (ctx.measureText(a.text).width > width || ctx.measureText(b.text).width > width) continue;
+        const lines: [string, string] = [a.text, b.text];
+        next.set(i, lines);
+        next.set(i + 1, lines);
+        i++;
+      }
+      setPairs(next);
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [rows, track, videoPost]);
+  const caption = cue && adjustedTime >= cue.start && adjustedTime < cue.end
+    ? pairs.get(current) ?? [cue.text] : null;
   return <section className="music-player" aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     <div className="player-layout">
       <div ref={videoShell} className="youtube-shell"><div ref={mount} className="youtube-mount"/>
@@ -272,8 +308,8 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
             <option value="pt">Português</option>
             <option value="off">{ptLocale ? 'Sem legendas' : 'Off'}</option>
           </select>
-          {track !== 'off' && <div className="video-caption" lang={track === 'en' ? 'en' : originalLanguage}>
-            {caption && <span>{caption}</span>}
+          {track !== 'off' && <div ref={captionBox} className="video-caption" lang={track === 'en' ? 'en' : originalLanguage}>
+            {caption && <><span>{caption[0]}</span>{caption[1] && <><br/><span>{caption[1]}</span></>}</>}
           </div>}
         </>}
         {fullscreen && !videoPost && <div className="fullscreen-lyrics" aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>

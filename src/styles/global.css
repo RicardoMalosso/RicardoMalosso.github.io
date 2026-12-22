@@ -2340,8 +2340,7 @@ main:focus {
 }
 .video-caption {
     position: absolute;
-    /* Reserve the lower third for subtitles embedded in the footage. */
-    inset: auto 4% 31% 4%;
+    inset: auto 4% max(48px, 10%) 4%;
     text-align: center;
     pointer-events: none;
     font: 400 max(16px, min(3.55cqw, 6.31vh))/1.32 Arial, sans-serif;
@@ -2350,7 +2349,7 @@ main:focus {
 }
 .video-caption span {
     padding: .08em .32em;
-    background: #102339f5;
+    background: #102339;
     border-radius: .08em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;

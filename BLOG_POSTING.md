@@ -49,7 +49,7 @@ Convert each track to UTF-8 LRC. Store the **text** under the exact paths in the
 }
 ```
 
-The blog player starts with the page language below the picture. The + button adds the second language without replacing the first. Check both defaults, toggling, seeking, and silent gaps on mobile and desktop. Keep the music transcript and its controls out of video posts. Native YouTube fullscreen only includes the iframe. Verify an early, middle and late cue against the recording. Use a global offset only for consistent drift.
+The player selects the page language initially. Check the language selector, Off, seeking, fullscreen and the bilingual transcript on mobile and desktop. Verify an early, middle and late cue against the recording. Use a global offset only for consistent drift.
 
 ## Validate and publish
 

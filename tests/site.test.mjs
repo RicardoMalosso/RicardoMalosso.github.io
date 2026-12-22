@@ -7,19 +7,12 @@ import { routes, base, alternatePath } from '../.ssr/entry-server.js';
 import os from 'node:os';
 const builtEntries = JSON.parse(fs.readFileSync('src/content.generated.json','utf8'));
 const outputFor = route => path.join('dist', route, 'index.html');
-test('players render the right layout and embed their published tracks',()=>{
+test('music lyrics are already in the initial HTML and embedded assets match their published files',()=>{
   for(const e of builtEntries.filter(e=>e.player)){
     const html=fs.readFileSync(outputFor(`/${e.locale}/${e.section}/${e.slug}/`),'utf8');
     const json=html.match(/<script id="content-lyrics-snapshot" type="application\/json">(.*?)<\/script>/s)?.[1];
     assert(json, e.slug);const assets=JSON.parse(json);
     for(const file of Object.values(e.player.subtitles))assert.equal(assets[file],fs.readFileSync(path.join('dist',file),'utf8'));
-    if (e.section === 'blog') {
-      assert(html.includes('class="blog-video"') && html.includes('<figcaption'), e.slug);
-      assert(html.includes('aria-pressed="false"'), e.slug);
-      for (const cls of ['music-player','synced-lyrics','lyrics-sync','video-track','music-controls'])
-        assert(!html.includes('class="' + cls), e.slug);
-      continue;
-    }
     assert(html.includes('class="sync-en"'),e.slug);assert(html.includes('class="sync-pt'),e.slug);
   }
 });

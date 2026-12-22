@@ -2313,48 +2313,51 @@ main:focus {
 .fullscreen-error { position: absolute; top: 45px; left: 10px; right: 10px; z-index: 4; background: #222; color: #fff; padding: 8px; }
 @media (max-height: 500px) { .fullscreen-lyrics { bottom: 50px; font-size: 14px; gap: 2px; max-height: 55vh; } .fullscreen-lyric { padding: 2px 6px; } }
 
-/* Video posts use native YouTube controls and a caption below the picture. */
+/* Keep the video and active subtitle visible together above the transcript. */
 .article.video-post { margin-top: 20px; }
 .video-post .article-heading { margin: 12px 0; padding: 0; border: 0; }
 .video-post .article-heading h1 { font-size: clamp(22px, 2.2vw, 34px); margin: 8px 0; letter-spacing: -.025em; }
-.blog-video {
-    width: min(96vw, 146vh);
-    margin: 16px 0 32px 50%;
+.video-post .music-player { padding: 0; margin-top: 16px; border: 0; background: transparent; }
+.video-post .player-layout {
+    display: block;
+    width: min(96vw, 154vh);
+    margin-left: 50%;
     translate: -50% 0;
 }
-.blog-frame { width: 100%; aspect-ratio: 16/9; min-height: 200px; background: #000; }
-.blog-frame iframe { display: block; width: 100%; height: 100%; min-height: 200px; border: 0; }
-.blog-video figcaption {
-    display: grid;
-    grid-template-columns: 1fr minmax(0, 6fr) 1fr;
-    align-items: start;
-    padding: 12px 0;
-    gap: 8px;
+.video-post .youtube-shell { background: black; scroll-margin-top: 6px; }
+.video-post .video-track {
+    position: absolute;
+    z-index: 3;
+    right: 8px;
+    top: 46px;
+    padding: 5px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    background: #151515e8;
+    color: white;
+    font: inherit;
+    font-size: 13px;
 }
-.blog-captions {
-    grid-column: 2;
+.video-caption {
+    position: absolute;
+    inset: auto 3% max(54px, 10%) 3%;
     text-align: center;
-    font: 500 clamp(18px, 1.65vw, 30px)/1.35 'DM Sans', sans-serif;
+    pointer-events: none;
+    font: 600 clamp(16px, min(2.3vw, 4vh), 42px)/1.4 'DM Sans', sans-serif;
+    color: white;
     text-wrap: balance;
 }
-.blog-captions span { display: block; min-height: 1.35em; }
-.blog-captions span + span { color: var(--muted); font-size: .86em; margin-top: 4px; }
-.blog-video button {
-    justify-self: end;
-    font: 500 14px/1.4 'DM Sans', sans-serif;
-    background: transparent;
-    color: inherit;
-    padding: 6px 10px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    white-space: nowrap;
-    cursor: pointer;
+.video-caption span {
+    padding: .04em .32em;
+    background: #000d;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
 }
-.blog-video button:hover, .blog-video button[aria-pressed=true] { background: var(--panel); border-color: currentColor; }
-@media (max-width: 900px) {
-    .blog-video { width: 100vw; }
-    .blog-video figcaption { display: flex; flex-direction: column; padding: 10px 12px; }
-    .blog-captions { width: 100%; }
-    .blog-captions span { min-height: 2.7em; }
-    .blog-video button { align-self: flex-end; }
+@media (max-width: 700px) {
+    .video-post .player-layout { width: 100vw; }
+    .video-post .youtube-shell:not(:fullscreen) .video-caption {
+        position: static;
+        padding: 6px;
+        min-height: 3.8em;
+    }
 }

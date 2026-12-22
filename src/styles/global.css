@@ -2357,8 +2357,9 @@ main:focus {
 @media (max-width: 700px) {
     .video-post .player-layout { width: 100vw; }
     .video-post .youtube-shell:not(:fullscreen) .video-caption {
-        position: static;
-        padding: 6px;
-        min-height: 3.8em;
+        position: absolute;
+        inset: auto 2% 10%;
+        font-size: max(14px, 3.55cqw);
+        overflow-wrap: anywhere;
     }
 }

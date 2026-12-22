@@ -2324,7 +2324,7 @@ main:focus {
     margin-left: 50%;
     translate: -50% 0;
 }
-.video-post .youtube-shell { background: black; scroll-margin-top: 6px; }
+.video-post .youtube-shell { background: black; scroll-margin-top: 6px; container-type: inline-size; }
 .video-post .video-track {
     position: absolute;
     z-index: 3;
@@ -2340,16 +2340,18 @@ main:focus {
 }
 .video-caption {
     position: absolute;
-    inset: auto 3% max(54px, 10%) 3%;
+    /* Reserve the lower third for subtitles embedded in the footage. */
+    inset: auto 4% 31% 4%;
     text-align: center;
     pointer-events: none;
-    font: 600 clamp(16px, min(2.3vw, 4vh), 42px)/1.4 'DM Sans', sans-serif;
+    font: 400 max(16px, min(3.55cqw, 6.31vh))/1.32 Arial, sans-serif;
     color: white;
     text-wrap: balance;
 }
 .video-caption span {
-    padding: .04em .32em;
-    background: #000d;
+    padding: .08em .32em;
+    background: #102339f5;
+    border-radius: .08em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
 }

@@ -89,6 +89,8 @@ https://github.com/RicardoMalosso/PacMonkey
 - Developed a portfolio with Portuguese and English versions.
 - Built an admin panel with Google authentication and API documentation using Swagger.
 
+- **AI-native SDLC:** Use OpenAI Codex and Claude to implement and refactor features, write tests, and update documentation. Maintain repository instructions that give coding agents project context and define how to verify changes.
+
 ## Education
 
 **Bachelor's Degree in Information Systems**  

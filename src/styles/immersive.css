@@ -63,7 +63,12 @@ html:has(.music-player.immersive) { overflow:hidden }
 .immersive .synced-lyrics.is-expanded {
   flex:1; min-width:0; min-height:0; height:100%; max-height:none; margin:0;
   overflow:auto; scrollbar-width:none; overscroll-behavior:contain;
-  mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);
+  /* Tint the whole scrollport so the artwork stays visible between lines. */
+  background:rgb(24 24 24 / 55%);
+  backdrop-filter:saturate(.48) brightness(.85);
+  border-radius:clamp(16px,1.5vw,26px);
+  padding-inline:clamp(12px,1.65vw,32px);
+  mask-image:linear-gradient(transparent,#000 10%,#000 88%,transparent);
 }
 .immersive .synced-lyrics::before,.immersive .synced-lyrics::after { content:''; display:block; height:60% }
 .immersive .synced-lyrics .sync-row {
@@ -78,8 +83,8 @@ html:has(.music-player.immersive) { overflow:hidden }
 .immersive[data-language=both] .sync-row .sync-en:not(:empty) + .sync-pt {
   margin-top:.38em; font-size:.68em; font-weight:500; opacity:.83; letter-spacing:normal;
 }
-.immersive .sync-row[data-distance="1"] { opacity:.56; filter:blur(.6px) }
-.immersive .sync-row[data-distance="2"] { opacity:.4; filter:blur(1px) }
+.immersive .sync-row[data-distance="1"] { opacity:.72; filter:none }
+.immersive .sync-row[data-distance="2"] { opacity:.52; filter:blur(.5px) }
 .immersive .sync-row[data-distance="3"] { opacity:.28; filter:blur(1.5px) }
 .immersive .synced-lyrics .sync-row:is(:hover,:focus-within,:has(.note-open)) { opacity:1; filter:none }
 .immersive :is(.viewer-tools,.music-controls) { transition:opacity .3s }

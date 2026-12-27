@@ -44,8 +44,8 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   const [fullscreenError, setFullscreenError] = useState(false);
   const ptLocale = i18n.language.toLowerCase().startsWith('pt');
   const musicPost = Boolean(title && !videoPost);
-  const viewer = useImmersiveViewer(ptLocale, () => { player.current?.pauseVideo?.(); started.current = false; });
-  const startPlayback = viewer.startPlayback;
+  const viewer = useImmersiveViewer(ptLocale, title, () => { notePlayback.current.resume = false; player.current?.pauseVideo?.(); });
+  const loadVideo = !musicPost || viewer.opened;
   const immersive = viewer.open;
   const fullscreenLabel = fullscreen ? (ptLocale ? 'Sair da tela cheia' : 'Exit fullscreen') : videoPost
     ? (ptLocale ? 'Tela cheia' : 'Fullscreen')
@@ -164,6 +164,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, [config.subtitles?.en, config.subtitles?.['pt-br'], config.subtitleText?.en, config.subtitleText?.['pt-br'], config.lrc, videoPost]);
 
   useEffect(() => {
+    if (!loadVideo) return;
     let cancelled = false; let instance: Player | null = null; setPlayerError(false); setReady(false);
     youtubeApi().then(YT => {
       if (cancelled || !mount.current) return;
@@ -177,11 +178,10 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
             setPlaying(event.data === 1);
             // An explicit play while a note is open overrides its pending auto-resume.
             if (event.data === 1 && notePlayback.current.open > 0) notePlayback.current.resume = false;
-            if (event.data === 1 && !started.current) {
+            if (!musicPost && event.data === 1 && !started.current) {
               started.current = true;
               if (document.fullscreenElement === videoShell.current) return;
-              if (musicPost) startPlayback();
-              else (videoPost ? videoShell : lyricsHeader).current?.scrollIntoView({
+              (videoPost ? videoShell : lyricsHeader).current?.scrollIntoView({
                 behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
                 block: 'start'
               });
@@ -193,7 +193,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       player.current = instance;
     }).catch(() => { if (!cancelled) setPlayerError(true); });
     return () => { cancelled = true; instance?.destroy(); if (player.current === instance) player.current = null; };
-  }, [config.youtubeId, videoPost, musicPost, startPlayback]);
+  }, [config.youtubeId, videoPost, musicPost, loadVideo]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -211,6 +211,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   const toggle = () => { const p = player.current; if (!p || !ready) return; if (notePlayback.current.open > 0) notePlayback.current.resume = false; if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); };
   const seekRef = useRef(seek), toggleRef = useRef(toggle); seekRef.current = seek; toggleRef.current = toggle;
   useEffect(() => {
+    if (preview) return;
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || target?.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(target?.tagName || '')) return;
@@ -221,7 +222,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       else { const p = player.current; if (!p) return; const delta = k === 'j' ? -10 : k === 'l' ? 10 : k === 'h' || k === 'arrowleft' ? -5 : 5; seekRef.current(p.getCurrentTime() + delta); }
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, []);
+  }, [preview]);
   const anchorLyrics = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
@@ -251,7 +252,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, [immersive, viewer.scale]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
-    if (!container || viewer.mini || (preview && ready && !playerError) || !expanded || (immersive ? browsing : !following)) return;
+    if (!container || viewer.mini || preview || !expanded || (immersive ? browsing : !following)) return;
     const row = container.querySelector<HTMLElement>('[data-current="true"]') ??
       (immersive ? container.querySelector<HTMLElement>('.sync-row') : null);
     if (!row) return;
@@ -308,10 +309,10 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       anchorLyrics.current = null;
       resize.disconnect();
     };
-  }, [current, rows, expanded, following, immersive, browsing, viewer.language, viewer.mini, preview, ready, playerError]);
+  }, [current, rows, expanded, following, immersive, browsing, viewer.language, viewer.mini, preview]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
-    if (!container || immersive || viewer.mini || (preview && ready && !playerError)) return;
+    if (!container || immersive || viewer.mini || preview) return;
     const update = () => {
       const row = container.querySelector<HTMLElement>('[data-current="true"]');
       setHighlight(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
@@ -321,7 +322,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     observer.observe(container);
     for (const row of container.querySelectorAll('.sync-row')) observer.observe(row);
     return () => observer.disconnect();
-  }, [current, center, expanded, rows, immersive, viewer.mini, preview, ready, playerError]);
+  }, [current, center, expanded, rows, immersive, viewer.mini, preview]);
   const stopFollowing = () => {
     if (!immersive) { if (expanded) setFollowing(false); return; }
     setBrowsing(true);
@@ -413,7 +414,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     data-view={musicPost ? (immersive ? 'immersive' : viewer.mini ? 'mini' : 'preview') : undefined}
     data-ready={ready && !playerError}
     data-theater={viewer.theater} data-browsing={browsing} data-reverse={!viewer.theater && viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
-    style={immersive ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined}
+    style={musicPost ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined}
     aria-label={immersive ? viewer.label : t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     {musicPost && viewer.controls}
     {viewer.mini && <button type="button" className="mini-close" aria-label={ptLocale ? 'Fechar' : 'Close'}

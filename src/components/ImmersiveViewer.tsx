@@ -2,33 +2,27 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import '../styles/immersive.css';
 
 const preference = 'lyrics.videoLast';
-const modeKey = 'lyrics.playbackView';
 const seenKey = 'lyrics.immersiveViewerSeen';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function useImmersiveViewer(pt: boolean, onClose: () => void) {
+export function useImmersiveViewer(pt: boolean, title: string | undefined, onClose: () => void) {
   const root = useRef<HTMLElement>(null);
   type Mode = 'preview' | 'immersive' | 'mini';
   const [mode, setMode] = useState<Mode>('preview');
+  const [opened, setOpened] = useState(false);
   const open = mode === 'immersive';
   const mini = mode === 'mini';
   const beforeVideo = useRef<DOMRect | undefined>(undefined);
-  const changeMode = useCallback((next: Mode, remember = false) => {
-    const shell = root.current?.querySelector('.youtube-shell');
+  const changeMode = useCallback((next: Mode) => {
+    const shell = root.current?.querySelector('[data-view=preview] .launch-art, .youtube-shell');
     beforeVideo.current = shell?.getBoundingClientRect();
     try {
-      if (remember) localStorage.setItem(modeKey, next);
+      if (next === 'immersive') setOpened(true);
       if (next === 'immersive') setReverse(localStorage.getItem(preference) === 'true');
     } catch { /* storage disabled */ }
     setError(false);
     setMode(next);
   }, []);
-  const startPlayback = useCallback(() => {
-    if (!root.current?.matches('[data-view="preview"]')) return;
-    let next: Mode = 'immersive';
-    try { if (localStorage.getItem(modeKey) === 'mini') next = 'mini'; } catch { /* storage disabled */ }
-    changeMode(next);
-  }, [changeMode]);
   const [theater, setTheater] = useState(false);
   const [reverse, setReverse] = useState(false);
   const [language, setLanguage] = useState('both');
@@ -50,7 +44,11 @@ export function useImmersiveViewer(pt: boolean, onClose: () => void) {
     const shell = root.current?.querySelector<HTMLElement>('.youtube-shell');
     const before = beforeVideo.current;
     beforeVideo.current = undefined;
-    if (!shell || !before || reduced()) return;
+    if (mode === 'preview') {
+      if (before) root.current?.querySelector<HTMLElement>('.viewer-launch')?.focus({preventScroll:true});
+      return;
+    }
+    if (!shell || !before?.width || reduced()) return;
     const after = shell.getBoundingClientRect();
     if (!after.width || !after.height) return;
     const stage = root.current!;
@@ -71,7 +69,7 @@ export function useImmersiveViewer(pt: boolean, onClose: () => void) {
     const restore = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
           (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input,textarea,select')))) return;
-      changeMode('immersive', true);
+      changeMode('immersive');
     };
     window.addEventListener('keydown', restore);
     return () => window.removeEventListener('keydown', restore);
@@ -171,13 +169,27 @@ export function useImmersiveViewer(pt: boolean, onClose: () => void) {
   const theaterLabel = pt ? 'Modo cinema' : 'Theater mode';
   const fullLabel = full ? (pt ? 'Sair da tela cheia' : 'Exit fullscreen') : (pt ? 'Tela cheia' : 'Fullscreen');
   const controls = <div className="viewer-tools">
-    <button type="button" className="viewer-launch" data-pulse={pulse}
-      onPointerEnter={dismissPulse} onClick={() => {
-      dismissPulse();
-      changeMode('immersive', true);
-    }} aria-keyshortcuts={mini ? 'F' : undefined}>{mini ? (pt ? 'Expandir' : 'Expand') : label} ↗</button>
+    <button type="button" className="viewer-launch" data-pulse={pulse} aria-haspopup="dialog"
+      onPointerEnter={dismissPulse} onFocus={dismissPulse} onClick={() => {
+        dismissPulse();
+        changeMode('immersive');
+      }} aria-keyshortcuts={mini ? 'F' : undefined}>
+      {mini ? (pt ? 'Expandir ↗' : 'Expand ↗') : <>
+        <span className="launch-art" aria-hidden="true"/>
+        <span className="launch-info">
+          <span className="launch-format">{pt ? 'Vídeo com letra sincronizada' : 'Video with synced lyrics'}</span>
+          <strong>{title}</strong>
+        </span>
+        <span className="launch-action">
+          <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+            <path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/>
+          </svg>
+          {pt ? 'Abrir player' : 'Open player'}
+        </span>
+      </>}
+    </button>
     {open && <>
-      <button type="button" className="read-article" aria-label={pt ? 'Ler artigo' : 'Read article'} onClick={() => changeMode('mini', true)}>
+      <button type="button" className="read-article" aria-label={pt ? 'Ler artigo' : 'Read article'} onClick={() => changeMode('mini')}>
         <svg width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <rect x="2" y="1.5" width="16" height="15" rx="2"/><path d="M5 5.5h10M5 9h10M5 12.5h6"/>
         </svg>
@@ -201,5 +213,5 @@ export function useImmersiveViewer(pt: boolean, onClose: () => void) {
       {error && <span role="status">{pt ? 'Tela cheia indisponível' : 'Fullscreen unavailable'}</span>}
     </>}
   </div>;
-  return {root, open, mini, startPlayback, close, theater, reverse, scale, language, idle, controls, label};
+  return {root, open, mini, opened, close, theater, reverse, scale, language, idle, controls, label};
 }

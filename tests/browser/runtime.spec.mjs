@@ -51,7 +51,7 @@ test('new song loads through a real HTTP 404 shell with pinned bilingual lyrics,
   try{
     const response=await page.goto(origin+'/en/music/runtime-song/');assert.equal(response.status(),404);
     await page.getByRole('heading',{name:'Runtime song',exact:true}).waitFor();
-    await page.getByText('Loving and changing things',{exact:false}).first().waitFor();
+    await page.getByText('Loving and changing things',{exact:false}).first().waitFor({state:'attached'});
     assert.equal(await page.locator('.sync-pt').first().innerText(),'Amar e mudar as coisas');
     assert.equal(await page.title(),'Runtime song · ricardo malosso');
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'),'https://ricardomalosso.github.io/en/music/runtime-song/');
@@ -74,7 +74,7 @@ test('listing discovers new publication, body search works and mobile layout doe
     await until(()=>requests.some(r=>r.name==='content_search'));
     await page.getByRole('heading',{name:'Música dinâmica',exact:true}).waitFor();
     await page.locator('a.entry-row').filter({hasText:'Música dinâmica'}).click();
-    await page.locator('.sync-en').first().waitFor();
+    await page.locator('.sync-en').first().waitFor({state:'attached'});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
   }finally{await context.close();}
@@ -89,7 +89,7 @@ test('paused database preserves static pages without hydration errors or content
     await page.getByRole('heading',{name:entry.title,exact:true}).waitFor();
     await until(()=>requests.length>0);assert.deepEqual(errors,[]);
     assert.equal(await page.title(),`${entry.title} · ricardo malosso`);
-    await page.locator('.sync-en').first().waitFor();assert.equal(lyricRequests.length,0);
+    await page.locator('.sync-en').first().waitFor({state:'attached'});assert.equal(lyricRequests.length,0);
   }finally{await context.close();}
 });
 
@@ -106,14 +106,14 @@ test('deployed song and both lyric columns remain readable without JavaScript',a
 
 test('blocked browser storage does not prevent loading a new post',async()=>{
   const {context,page,errors}=await setup({denyStorage:true});
-  try{await page.goto(origin+'/en/music/runtime-song/');await page.getByRole('heading',{name:'Runtime song',exact:true}).waitFor();await page.locator('.sync-en').first().waitFor();assert.deepEqual(errors,[]);}finally{await context.close();}
+  try{await page.goto(origin+'/en/music/runtime-song/');await page.getByRole('heading',{name:'Runtime song',exact:true}).waitFor();await page.locator('.sync-en').first().waitFor({state:'attached'});assert.deepEqual(errors,[]);}finally{await context.close();}
 });
 
 test('reload reuses the cached immutable document after checking the manifest',async()=>{
   const {context,page,requests,errors}=await setup();
   try{
-    await page.goto(origin+'/en/music/runtime-song/');await page.locator('.sync-en').first().waitFor();
-    await page.reload();await page.locator('.sync-en').first().waitFor();
+    await page.goto(origin+'/en/music/runtime-song/');await page.locator('.sync-en').first().waitFor({state:'attached'});
+    await page.reload();await page.locator('.sync-en').first().waitFor({state:'attached'});
     assert.equal(requests.filter(r=>r.name==='content_manifest').length,2);
     assert.equal(requests.filter(r=>r.name==='content_document').length,1);
     assert.deepEqual(errors,[]);
@@ -129,7 +129,7 @@ test('an edited static song receives new text, metadata and lyrics together',asy
   try{
     const response=await page.goto(`${origin}/en/music/${original.slug}/`);assert.equal(response.status(),200);
     await page.getByRole('heading',{name:'Updated song',exact:true}).waitFor();
-    await page.getByText('Loving and changing things',{exact:false}).first().waitFor();
+    await page.getByText('Loving and changing things',{exact:false}).first().waitFor({state:'attached'});
     assert.equal(await page.title(),'Updated song · ricardo malosso');assert.deepEqual(errors,[]);
   }finally{await context.close();}
 });
@@ -156,10 +156,13 @@ for (const mobile of [false, true]) {
           constructor(node, options) {
             this.frame=document.createElement('iframe');
             node.replaceWith(this.frame);
-            this.time=1.5; this.events=options.events;
+            this.time=1.5; this.events=options.events; this.state=-1; this.plays=0;
             window.testPlayer=this;
             options.events.onReady();
           }
+          getPlayerState(){return this.state}
+          playVideo(){this.plays++;this.state=1;this.events.onStateChange({data:1})}
+          pauseVideo(){this.state=2;this.events.onStateChange({data:2})}
           getDuration(){return 120}
           getCurrentTime(){return this.time}
           getVolume(){return 80}
@@ -169,7 +172,7 @@ for (const mobile of [false, true]) {
         }};
       });
       await page.goto(origin+'/en/music/runtime-song/');
-      await page.locator('.sync-row.is-current').waitFor({state:'attached'});
+      await page.locator('[data-view=preview]').waitFor();
       const launch=page.locator('.viewer-launch');
       await page.emulateMedia({reducedMotion:'no-preference'});
       await page.locator('.viewer-launch[data-pulse=true]').waitFor();
@@ -178,22 +181,30 @@ for (const mobile of [false, true]) {
       await page.mouse.move(0,0);
       assert.equal(await launch.evaluate(el=>getComputedStyle(el).animationName),'none');
       await page.reload();
-      await page.locator('.sync-row.is-current').waitFor({state:'attached'});
-      const frame=await page.locator(".youtube-mount iframe").elementHandle();
+      await page.locator('[data-view=preview]').waitFor();
       assert.equal(await launch.getAttribute('data-pulse'),'false');
       assert.ok(await page.locator('.synced-lyrics').isHidden());
-      await page.evaluate(()=>window.testPlayer.events.onStateChange({data:1}));
-      await page.locator('.immersive').waitFor();
+      assert.equal(await page.locator('.youtube-mount iframe').count(),0);
+      await page.getByRole('button',{name:/Open player/}).click();
+      await page.locator('.immersive[data-ready=true]').waitFor();
+      assert.equal(await page.evaluate(()=>window.testPlayer.plays),0);
+      const frame=await page.locator(".youtube-mount iframe").elementHandle();
+      const play=page.locator('.play-control');
+      await play.click();
+      assert.equal(await page.evaluate(()=>window.testPlayer.state),1);
+      await play.click();
+      assert.equal(await page.evaluate(()=>window.testPlayer.state),2);
+      assert.ok(await page.locator('.immersive').isVisible());
+      await play.click();
+      await page.locator('.sync-row.is-current').waitFor();
       await page.getByRole('button',{name:'Read article'}).click();
       await page.locator('[data-view=mini]').waitFor();
       assert.ok(await page.locator('.sync-row.is-current .sync-pt').isVisible());
       assert.ok(await page.locator('.sync-row.is-current .sync-en').isVisible());
       assert.ok(await frame.evaluate(el=>el.isConnected));
-      assert.equal(await page.evaluate(()=>localStorage.getItem('lyrics.playbackView')),'mini');
       if (mobile) assert.ok((await page.locator('[data-view=mini]').boundingBox()).height < 250);
       await page.keyboard.press('f');
       await page.locator('.immersive').waitFor();
-      assert.equal(await page.evaluate(()=>localStorage.getItem('lyrics.playbackView')),'immersive');
       assert.equal(await page.locator('.viewer-tools select').inputValue(),'both');
       assert.ok(await page.locator('.sync-en').first().isVisible());
       assert.ok(await page.locator('.sync-pt').first().isVisible());
@@ -236,9 +247,9 @@ for (const mobile of [false, true]) {
       assert.ok(await frame.evaluate(el=>el===document.querySelector('.youtube-mount iframe')));
       await page.getByRole('button',{name:'Read article'}).click();
       await page.reload();
-      await page.locator('[data-ready=true]').waitFor();
-      await page.evaluate(()=>window.testPlayer.events.onStateChange({data:1}));
-      await page.locator('[data-view=mini]').waitFor();
+      await launch.click();
+      await page.locator('.immersive[data-ready=true]').waitFor();
+      assert.equal(await page.evaluate(()=>window.testPlayer.plays),0);
       await page.getByRole('button',{name:'Close',exact:true}).click();
       assert.ok(await page.locator('[data-view=preview]').isVisible());
       assert.deepEqual(errors,[]);

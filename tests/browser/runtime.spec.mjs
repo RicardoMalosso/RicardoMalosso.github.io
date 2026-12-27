@@ -203,6 +203,13 @@ for (const mobile of [false, true]) {
       assert.ok(await page.locator('.sync-row.is-current .sync-en').isVisible());
       assert.ok(await frame.evaluate(el=>el.isConnected));
       if (mobile) assert.ok((await page.locator('[data-view=mini]').boundingBox()).height < 250);
+      const reopen=page.getByRole('button',{name:/Open player/});
+      assert.ok(await reopen.isVisible());
+      await reopen.click();
+      await page.locator('.immersive').waitFor();
+      assert.ok(await frame.evaluate(el=>el===document.querySelector('.youtube-mount iframe')));
+      assert.deepEqual(await page.evaluate(()=>[window.testPlayer.state,window.testPlayer.time,window.testPlayer.plays]),[1,1.5,2]);
+      await page.getByRole('button',{name:'Read article'}).click();
       await page.keyboard.press('f');
       await page.locator('.immersive').waitFor();
       assert.equal(await page.locator('.viewer-tools select').inputValue(),'both');
@@ -237,7 +244,7 @@ for (const mobile of [false, true]) {
       await page.getByRole('button',{name:'Exit fullscreen'}).click();
       await page.waitForFunction(()=>!document.fullscreenElement);
       await page.keyboard.press('Escape');
-      await page.locator('.viewer-launch').click();
+      await page.locator('[data-view=mini] .viewer-launch').click();
       assert.ok(await difference()>0);
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.keyboard.press('s');

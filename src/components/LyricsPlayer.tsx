@@ -408,13 +408,15 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, [rows, track, videoPost]);
   const caption = cue && adjustedTime >= cue.start && adjustedTime < cue.end
     ? pairs.get(current) ?? [cue.text] : null;
-  return <section ref={viewer.root} tabIndex={immersive ? -1 : undefined}
+  const art = musicPost ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined;
+  return <>
+  <section ref={viewer.root} tabIndex={immersive ? -1 : undefined}
     role={immersive ? 'dialog' : undefined} aria-modal={immersive || undefined}
     className={immersive ? 'music-player immersive' : 'music-player'}
     data-view={musicPost ? (immersive ? 'immersive' : viewer.mini ? 'mini' : 'preview') : undefined}
     data-ready={ready && !playerError}
     data-theater={viewer.theater} data-browsing={browsing} data-reverse={!viewer.theater && viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
-    style={musicPost ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined}
+    style={art}
     aria-label={immersive ? viewer.label : t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     {musicPost && viewer.controls}
     {viewer.mini && <button type="button" className="mini-close" aria-label={ptLocale ? 'Fechar' : 'Close'}
@@ -477,5 +479,9 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
         {t(videoPost ? (expanded ? 'threeLines' : 'showTranscript') : (expanded ? 'compactLyrics' : 'expandLyrics'))}
       </button>}
     </div>
-  </section>;
+  </section>
+  {viewer.mini && <div className="music-player" data-view="preview" style={art}>
+    <div className="viewer-tools">{viewer.launcher}</div>
+  </div>}
+  </>;
 }

@@ -168,13 +168,11 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
   const swapLabel = pt ? 'Trocar lados' : 'Swap sides';
   const theaterLabel = pt ? 'Modo cinema' : 'Theater mode';
   const fullLabel = full ? (pt ? 'Sair da tela cheia' : 'Exit fullscreen') : (pt ? 'Tela cheia' : 'Fullscreen');
-  const controls = <div className="viewer-tools">
-    <button type="button" className="viewer-launch" data-pulse={pulse} aria-haspopup="dialog"
+  const launcher = <button type="button" className="viewer-launch" data-pulse={pulse} aria-haspopup="dialog"
       onPointerEnter={dismissPulse} onFocus={dismissPulse} onClick={() => {
         dismissPulse();
         changeMode('immersive');
-      }} aria-keyshortcuts={mini ? 'F' : undefined}>
-      {mini ? (pt ? 'Expandir ↗' : 'Expand ↗') : <>
+      }}>
         <span className="launch-art" aria-hidden="true"/>
         <span className="launch-info">
           <span className="launch-format">{pt ? 'Vídeo com letra sincronizada' : 'Video with synced lyrics'}</span>
@@ -186,8 +184,10 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
           </svg>
           {pt ? 'Abrir player' : 'Open player'}
         </span>
-      </>}
-    </button>
+    </button>;
+  const controls = <div className="viewer-tools">
+    {mini ? <button type="button" className="viewer-launch" aria-haspopup="dialog" aria-keyshortcuts="F"
+      onClick={() => changeMode('immersive')}>{pt ? 'Expandir ↗' : 'Expand ↗'}</button> : launcher}
     {open && <>
       <button type="button" className="read-article" aria-label={pt ? 'Ler artigo' : 'Read article'} onClick={() => changeMode('mini')}>
         <svg width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -213,5 +213,5 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
       {error && <span role="status">{pt ? 'Tela cheia indisponível' : 'Fullscreen unavailable'}</span>}
     </>}
   </div>;
-  return {root, open, mini, opened, close, theater, reverse, scale, language, idle, controls, label};
+  return {root, open, mini, opened, close, theater, reverse, scale, language, idle, launcher, controls, label};
 }

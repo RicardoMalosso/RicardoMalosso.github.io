@@ -236,3 +236,32 @@ html:has(.music-player.immersive) { overflow:hidden }
 
 .music-player[data-transitioning], .music-player[data-transitioning] .player-layout { overflow:visible }
 .music-player[data-transitioning] .youtube-shell { z-index:4 }
+
+.immersive .synced-lyrics .post-note > button {
+  color:inherit; border:0; cursor:help;
+  text-decoration:underline dotted #ebdbb288 1px;
+  text-underline-offset:.19em;
+  transition:color .15s, text-decoration-color .15s;
+}
+.immersive .synced-lyrics .post-note:is(:hover,:focus-within,.note-open) > button {
+  color:#fabd2f; text-decoration-color:currentColor;
+}
+/* The portal lives outside the blurred lyric rows. */
+.post-note-box.immersive-note {
+  box-sizing:border-box; width:clamp(400px,34vw,480px);
+  padding:clamp(18px,1.6vw,24px); border-radius:14px;
+  background:rgba(40,40,40,.94); backdrop-filter:blur(18px);
+  border:1px solid #ebdbb22e; box-shadow:0 12px 36px #0005;
+  color:#fbf1c7; font-size:clamp(16px,1.2vw,18px); line-height:1.55;
+  overflow-wrap:anywhere; overscroll-behavior:contain;
+  transition:opacity .15s ease, visibility .15s;
+}
+.immersive-note .note-heading { font-size:1em }
+.immersive-note a { color:#fabd2f }
+@media (prefers-reduced-motion:no-preference) {
+  .immersive-note[data-open=true] { animation:note-enter .15s ease-out }
+  @keyframes note-enter { from { translate:0 4px } to { translate:0 0 } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .post-note-box.immersive-note { transition:none }
+}

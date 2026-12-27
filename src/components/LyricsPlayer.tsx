@@ -32,7 +32,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     for (const note of notes) {
       const at = text.indexOf(note.text, cursor);
       if (at < 0) continue;
-      parts.push(text.slice(cursor, at), <span key={at} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><Note label={note.text} text={note.explanation} onOpenChange={onLyricNoteOpenChange}/></span>);
+      parts.push(text.slice(cursor, at), <span key={at} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><Note key={immersive ? viewer.language : "inline"} immersive={immersive} label={note.text} text={note.explanation} onOpenChange={onLyricNoteOpenChange}/></span>);
       cursor = at + note.text.length;
     }
     parts.push(text.slice(cursor)); return parts;
@@ -72,11 +72,14 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   // Count open explanations so moving between overlapping tooltips does not resume prematurely.
   const notePlayback = useRef({open: 0, resume: false});
   const [pauseOnLyricHover, setPauseOnLyricHover] = useState(false);
+  const [readingNote, setReadingNote] = useState(false);
+  const catchUp = useRef(false);
   const onLyricNoteOpenChange = (open: boolean) => {
     const state = notePlayback.current;
     const video = player.current;
     if (open) {
       if (state.open++ > 0) return;
+      setReadingNote(true);
       state.resume = false;
       if (!pauseOnLyricHover || !video) return;
       try {
@@ -88,6 +91,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       return;
     }
     if (state.open === 0 || --state.open > 0) return;
+    setReadingNote(false);
     const shouldResume = state.resume;
     state.resume = false;
     if (shouldResume && video) {
@@ -252,6 +256,12 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, [immersive, viewer.scale]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
+    if (immersive && readingNote) {
+      catchUp.current = true;
+      return;
+    }
+    const resuming = catchUp.current;
+    catchUp.current = false;
     if (!container || viewer.mini || preview || !expanded || (immersive ? browsing : !following)) return;
     const row = container.querySelector<HTMLElement>('[data-current="true"]') ??
       (immersive ? container.querySelector<HTMLElement>('.sync-row') : null);
@@ -285,7 +295,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       const start = container.scrollTop;
       const distance = top - start;
       // Jump directly on distant seeks instead of racing through intervening lyrics.
-      if (reduced || durationMs <= 0 || Math.abs(distance) > height || Math.abs(distance) < 1) {
+      if (reduced || durationMs <= 0 || (!resuming && Math.abs(distance) > height) || Math.abs(distance) < 1) {
         container.scrollTop = top;
         return;
       }
@@ -309,7 +319,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       anchorLyrics.current = null;
       resize.disconnect();
     };
-  }, [current, rows, expanded, following, immersive, browsing, viewer.language, viewer.mini, preview]);
+  }, [current, rows, expanded, following, immersive, browsing, readingNote, viewer.language, viewer.mini, preview]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
     if (!container || immersive || viewer.mini || preview) return;

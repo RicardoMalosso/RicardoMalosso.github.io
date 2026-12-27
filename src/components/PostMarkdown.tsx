@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { prepareNotes } from '../postNotes';
 
-export function Note({label,text,onOpenChange}: {label:React.ReactNode;text:string;onOpenChange?: (open:boolean)=>void}) {
+export function Note({label,text,onOpenChange,immersive=false}: {immersive?:boolean;label:React.ReactNode;text:string;onOpenChange?: (open:boolean)=>void}) {
   const id = useId(); const [open,setOpen] = useState(false);
   // Keep hover callbacks current without restarting the effect on each video time update.
   const onOpenChangeRef = useRef(onOpenChange);
@@ -18,21 +18,45 @@ export function Note({label,text,onOpenChange}: {label:React.ReactNode;text:stri
   const [mounted, setMounted] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = () => { clearTimeout(closeTimer.current); setOpen(true); };
-  const hide = () => { clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => setOpen(false), 120); };
+  const hide = () => { clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => setOpen(false), immersive ? 220 : 120); };
   useEffect(() => { setMounted(true); return () => clearTimeout(closeTimer.current); }, []);
   const anchor = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const trigger = anchor.current, tooltip = box.current;
-    if (!trigger || !tooltip) return;
+    if (!trigger || !tooltip || (immersive && !open)) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!trigger.contains(target) && !tooltip.contains(target)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    if (immersive) {
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('keydown', escape, true);
+    }
     const position = () => {
       const rect = trigger.getBoundingClientRect();
       const viewport = window.visualViewport;
-      const margin = 12, gap = 6;
+      const margin = 12, gap = immersive ? 10 : 6;
       const left = (viewport?.offsetLeft ?? 0) + margin;
       const top = (viewport?.offsetTop ?? 0) + margin;
       const right = left + (viewport?.width ?? document.documentElement.clientWidth) - margin * 2;
       const bottom = top + (viewport?.height ?? document.documentElement.clientHeight) - margin * 2;
+      if (immersive) {
+        const above = rect.top - gap - top;
+        const below = bottom - rect.bottom - gap;
+        tooltip.style.maxWidth = `${right - left}px`;
+        tooltip.style.maxHeight = `${Math.min(bottom - top, Math.max(96, above, below))}px`;
+        const {width, height} = tooltip.getBoundingClientRect();
+        const y = height <= above || above >= below ? rect.top - gap - height : rect.bottom + gap;
+        tooltip.style.left = `${Math.max(left, Math.min(rect.left + (rect.width - width) / 2, right - width))}px`;
+        tooltip.style.top = `${Math.max(top, Math.min(y, bottom - height))}px`;
+        return;
+      }
       const {width, height} = tooltip.getBoundingClientRect();
       // Clamp against the visible viewport, including when the page is only partly scrolled.
       // If a box is larger than the viewport, keep its beginning accessible.
@@ -55,10 +79,35 @@ export function Note({label,text,onOpenChange}: {label:React.ReactNode;text:stri
       window.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('scroll', position);
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('keydown', escape, true);
       observer.disconnect();
     };
-  }, [text, mounted, open]);
-  return <span ref={anchor} onMouseEnter={show} onMouseLeave={hide} onFocus={show} className={`post-note ${open ? 'note-open' : ''}`} onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}><button type="button" aria-describedby={id} aria-expanded={open} onClick={()=>setOpen(x=>!x)} onBlur={event => { if (!box.current?.contains(event.relatedTarget)) setOpen(false); }}>{label}</button>{mounted && createPortal(<span onMouseEnter={show} onMouseLeave={hide} onKeyDown={e => {if(e.key === 'Escape')setOpen(false);}} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }} ref={box} id={id} className="post-note-box" role="tooltip" style={{position:'fixed', bottom:'auto', transform:'none', zIndex:1000, opacity:open ? 1 : 0, visibility:open ? 'visible' : 'hidden', textAlign:'left'}}><ReactMarkdown remarkPlugins={[remarkGfm]} components={{p:({children})=><span className="note-paragraph">{children}</span>,ul:({children})=><span role="list" className="note-list">{children}</span>,ol:({children})=><span role="list" className="note-list">{children}</span>,li:({children})=><span role="listitem" className="note-list-item">{children}</span>,h1:({children})=><span className="note-heading">{children}</span>,h2:({children})=><span className="note-heading">{children}</span>,h3:({children})=><span className="note-heading">{children}</span>}}>{text}</ReactMarkdown></span>, document.body)}</span>;
+  }, [text, mounted, open, immersive]);
+  // Scrolling a line under a stationary pointer can fire pointerenter again.
+  const hover: React.HTMLAttributes<HTMLSpanElement> = immersive ? {
+    onPointerMove: e => {
+      if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) show();
+    },
+    onPointerLeave: e => { if (e.pointerType === 'mouse') hide(); },
+  } : { onMouseEnter: show, onMouseLeave: hide };
+  return <span ref={anchor} {...hover} onFocus={e => { if (!immersive || e.target.matches(':focus-visible')) show(); }}
+      className={`post-note ${open ? 'note-open' : ''}`}
+      onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}>
+    <button type="button" aria-describedby={id} aria-expanded={open}
+      onClick={immersive ? show : ()=>setOpen(x=>!x)}
+      onBlur={event => { if (!box.current?.contains(event.relatedTarget)) setOpen(false); }}>{label}</button>
+    {mounted && createPortal(
+      <span {...hover}
+      onKeyDown={e => {if(e.key === 'Escape')setOpen(false);}}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onWheel={immersive ? e => e.stopPropagation() : undefined} onTouchMove={immersive ? e => e.stopPropagation() : undefined}
+      ref={box} data-open={immersive ? open : undefined} id={id}
+      className={immersive ? 'post-note-box immersive-note' : 'post-note-box'} role="tooltip"
+      style={{position:'fixed', bottom:'auto', transform:'none', zIndex:1000, opacity:open ? 1 : 0, visibility:open ? 'visible' : 'hidden', textAlign:'left'}}>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{p:({children})=><span className="note-paragraph">{children}</span>,ul:({children})=><span role="list" className="note-list">{children}</span>,ol:({children})=><span role="list" className="note-list">{children}</span>,li:({children})=><span role="listitem" className="note-list-item">{children}</span>,h1:({children})=><span className="note-heading">{children}</span>,h2:({children})=><span className="note-heading">{children}</span>,h3:({children})=><span className="note-heading">{children}</span>}}>{text}</ReactMarkdown>
+      </span>, document.body)}
+  </span>;
 }
 function Markdown({text,notes={}}: {text:string;notes?:Record<string,string>}) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{a:({href,title,children})=>href && notes[href] ? <Note label={children} text={notes[href]}/> : href === '#note' && title ? <Note label={children} text={title}/> : <a href={href} title={title}>{children}</a>}}>{text}</ReactMarkdown>;

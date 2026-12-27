@@ -223,7 +223,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     // Ease between cues, leaving time to read even in fast passages.
     const next = rows[current + 1];
     const gap = current >= 0 && next ? next.start - rows[current].start : Infinity;
-    const durationMs = Math.min(680, gap * 1000 * .7);
+    const durationMs = Math.min(370, gap * 1000 * .7);
     let frame = 0;
     let target = NaN;
     const follow = () => {

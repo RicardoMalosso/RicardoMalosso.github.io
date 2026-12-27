@@ -1,3 +1,5 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,7 +48,8 @@ test('each published entry is rendered in both languages and translations retain
     const translated = entries.some(x => x.locale === other && x.section === entry.section && x.slug === entry.slug);
     assert.equal(alternatePath(route, other), translated ? `/${other}/${entry.section}/${entry.slug}/` : `/${other}/${entry.section}/?translation=missing`);
     assert(fs.existsSync(outputFor(alternatePath(route, other).split('?')[0])));
-    assert(fs.readFileSync(outputFor(route), 'utf8').toLowerCase().includes(entry.title.toLowerCase()));
+    const heading = renderToStaticMarkup(createElement('h1', null, entry.title));
+    assert(fs.readFileSync(outputFor(route), 'utf8').includes(heading), `${route}: missing heading ${heading}`);
   }
   assert.equal(alternatePath('/en/blog/untranslated/', 'pt-br'), '/pt-br/blog/?translation=missing');
 });

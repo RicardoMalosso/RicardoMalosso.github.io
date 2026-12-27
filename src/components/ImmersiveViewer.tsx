@@ -195,9 +195,14 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
         </svg>
         <span>{pt ? 'Ler artigo' : 'Read article'}</span>
       </button>
-      <select aria-label={pt ? 'Idioma' : 'Language'} value={language} onChange={e => setLanguage(e.target.value)}>
-        <option value="en">EN</option><option value="pt">PT</option><option value="both">{pt ? 'Ambos' : 'Both'}</option>
-      </select>
+      <label className="lyric-language">
+        <span>{pt ? 'Idioma' : 'Language'}</span>
+        <select aria-label={pt ? 'Idioma' : 'Language'} value={language} onChange={e => setLanguage(e.target.value)}>
+          <option value="en">EN</option>
+          <option value="pt">PT</option>
+          <option value="both">{pt ? 'PT + EN' : 'EN + PT'}</option>
+        </select>
+      </label>
       <button type="button" disabled={scale <= 70} aria-label={pt ? 'Diminuir letra' : 'Smaller lyrics'} onClick={() => setScale(scale-10)}>A−</button>
       <button type="button" disabled={scale >= 140} aria-label={pt ? 'Aumentar letra' : 'Larger lyrics'} onClick={() => setScale(scale+10)}>A+</button>
       {!theater && <button type="button" aria-label={swapLabel} title={swapLabel+' (S)'} aria-keyshortcuts="S" aria-pressed={reverse} onClick={() => changeLayout("swap")}><span className="swap-icon">⇄</span></button>}

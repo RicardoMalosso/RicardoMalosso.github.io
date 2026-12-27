@@ -41,6 +41,10 @@ html:has(.music-player.immersive) { overflow:hidden }
 .immersive .viewer-tools :is(button,select) {
   background:#0e091c55; min-width:40px; height:40px; padding:0 10px; font-weight:600;
 }
+.immersive .lyric-language { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600 }
+@media (max-width:740px) {
+  .immersive .lyric-language span { display:none }
+}
 .immersive .viewer-tools option { background:#222 }
 .immersive .viewer-tools button:hover { background:#ffffff38 }
 .immersive .viewer-tools [role=status] { position:absolute; top:100%; right:0 }

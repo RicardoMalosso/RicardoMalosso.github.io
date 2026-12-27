@@ -99,3 +99,40 @@ html:has(.music-player.immersive) { overflow:hidden }
 @media (prefers-reduced-motion:reduce) {
   .music-player.immersive * { transition:none; scroll-behavior:auto }
 }
+
+.immersive :is(.player-layout,.synced-lyrics) { transform-origin:top left }
+.immersive[data-browsing=false] .synced-lyrics { overflow-anchor:none }
+.immersive .theater-toggle { display:inline-flex; align-items:center; justify-content:center; gap:7px }
+.immersive .theater-toggle[aria-pressed=true] { background:white; color:#211a29 }
+.music-player.immersive[data-theater=true] {
+  flex-direction:column; gap:8px; padding-inline:3vw; padding-bottom:max(10px,env(safe-area-inset-bottom));
+}
+.immersive[data-theater=true] .player-layout {
+  flex:none; width:min(100%,112dvh,calc((100dvh - var(--bar) - 210px) * 16 / 9));
+  min-width:min(100%,356px); gap:8px; max-height:none;
+}
+.immersive[data-theater=true] .music-controls { display:flex; gap:14px; align-items:center }
+.immersive[data-theater=true] .play-control { width:36px; height:36px }
+.immersive[data-theater=true] .control-top div { display:none }
+.immersive[data-theater=true] .music-seek { margin:0; flex:1; min-width:0 }
+.immersive[data-theater=true] .player-times { gap:6px }
+.immersive[data-theater=true] .player-times span + span::before { content:'/ '; }
+.immersive[data-theater=true] :is(.volume-controls,.pause-on-hover-toggle) { margin:0; flex:none }
+.immersive[data-theater=true] .volume-controls input { width:90px }
+.immersive[data-theater=true] .synced-lyrics.is-expanded { width:100%; height:auto; max-width:1500px }
+.immersive[data-theater=true] .synced-lyrics .sync-row {
+  text-align:center; padding-block:.32em; font-size:calc(clamp(19px,min(3vw,3.6dvh),40px) * var(--size));
+}
+.immersive[data-theater=true] .sync-row > :is(.sync-en,.sync-pt) { text-align:center }
+@media (max-width:900px), (max-height:750px) {
+  .immersive[data-theater=true] .pause-on-hover-toggle { display:none }
+}
+@media (max-width:580px), (max-height:620px) {
+  .immersive .theater-toggle span, .immersive[data-theater=true] .volume-controls { display:none }
+  .immersive .viewer-tools :is(button,select) { min-width:34px; padding-inline:6px; height:36px }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .music-player.immersive[data-theater=true] { flex-direction:row; gap:3vw }
+  .immersive[data-theater=true] .player-layout { width:55%; min-width:0; max-height:100% }
+  .immersive[data-theater=true] .synced-lyrics.is-expanded { height:100% }
+}

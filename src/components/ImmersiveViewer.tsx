@@ -8,6 +8,7 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function useImmersiveViewer(pt: boolean) {
   const root = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
+  const [theater, setTheater] = useState(false);
   const [reverse, setReverse] = useState(false);
   const [language, setLanguage] = useState('both');
   const [pulse, setPulse] = useState(false);
@@ -25,12 +26,16 @@ export function useImmersiveViewer(pt: boolean) {
   const [full, setFull] = useState(false);
   const [error, setError] = useState(false);
   const previous = useRef<[HTMLElement, DOMRect][]>([]);
-  const swap = useCallback(() => {
+  const changeLayout = useCallback((mode: "swap" | "theater") => {
     const stage = root.current;
     if (!stage) return;
     previous.current = Array.from(stage.querySelectorAll<HTMLElement>('.player-layout, .synced-lyrics'),
       panel => [panel, panel.getBoundingClientRect()]);
-    setReverse(value => !value);
+    if (mode === "theater") setTheater(value => !value);
+    else {
+      setTheater(false);
+      setReverse(value => !value);
+    }
   }, []);
 
   // Change visual order only. Reparenting the iframe restarts YouTube.
@@ -40,15 +45,15 @@ export function useImmersiveViewer(pt: boolean) {
       if (!open || reduced()) continue;
       const after = panel.getBoundingClientRect();
       const x = before.left - after.left, y = before.top - after.top;
+      if (!after.width || !after.height) continue;
       panel.animate([
-        {transform: `translate(${x}px,${y}px) scale(${before.width / after.width})`},
-        {transform: `translate(${x/2}px,${y/2}px) scale(.96)`},
+        {transform: `translate(${x}px,${y}px) scale(${before.width / after.width},${before.height / after.height})`},
         {transform: 'translate(0,0) scale(1)'}
       ], {duration: 250, easing: 'cubic-bezier(.4,0,.2,1)'});
     }
     previous.current = [];
     if (open) try { localStorage.setItem(preference, String(reverse)); } catch { /* storage disabled */ }
-  }, [reverse, open]);
+  }, [reverse, theater, open]);
 
   useLayoutEffect(() => {
     const stage = root.current;
@@ -76,7 +81,8 @@ export function useImmersiveViewer(pt: boolean) {
       wake();
       if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (e.key === 'Escape' && !document.fullscreenElement && !stage.querySelector('.note-open')) setOpen(false);
-      if (e.key.toLowerCase() === 's' && !(e.target instanceof HTMLSelectElement)) swap();
+      if (e.key.toLowerCase() === 's' && !(e.target instanceof HTMLSelectElement)) changeLayout("swap");
+      if (e.key.toLowerCase() === 't' && !(e.target instanceof HTMLSelectElement)) changeLayout("theater");
     };
     const changed = () => setFull(document.fullscreenElement === document.documentElement);
     wake();
@@ -95,7 +101,7 @@ export function useImmersiveViewer(pt: boolean) {
       window.scrollTo({top:scroll, behavior:'instant'});
       stage.querySelector<HTMLElement>('.viewer-launch')?.focus({preventScroll:true});
     };
-  }, [open, swap]);
+  }, [open, changeLayout]);
 
   const fullscreen = async () => {
     setError(false);
@@ -107,13 +113,14 @@ export function useImmersiveViewer(pt: boolean) {
   };
   const label = pt ? 'Modo imersivo' : 'Immersive viewer';
   const swapLabel = pt ? 'Trocar lados' : 'Swap sides';
+  const theaterLabel = pt ? 'Modo cinema' : 'Theater mode';
   const fullLabel = full ? (pt ? 'Sair da tela cheia' : 'Exit fullscreen') : (pt ? 'Tela cheia' : 'Fullscreen');
   const controls = <div className="viewer-tools">
     <button type="button" className="viewer-launch" data-pulse={pulse}
       onPointerEnter={dismissPulse} onClick={() => {
       dismissPulse();
       try { setReverse(localStorage.getItem(preference) === 'true'); } catch { /* use session value */ }
-      setFull(false); setError(false); setOpen(true);
+      setTheater(false); setFull(false); setError(false); setOpen(true);
     }}>{label} ↗</button>
     {open && <>
       <select aria-label={pt ? 'Idioma' : 'Language'} value={language} onChange={e => setLanguage(e.target.value)}>
@@ -121,11 +128,18 @@ export function useImmersiveViewer(pt: boolean) {
       </select>
       <button type="button" disabled={scale <= 70} aria-label={pt ? 'Diminuir letra' : 'Smaller lyrics'} onClick={() => setScale(scale-10)}>A−</button>
       <button type="button" disabled={scale >= 140} aria-label={pt ? 'Aumentar letra' : 'Larger lyrics'} onClick={() => setScale(scale+10)}>A+</button>
-      <button type="button" aria-label={swapLabel} title={swapLabel+' (S)'} aria-keyshortcuts="S" aria-pressed={reverse} onClick={swap}><span className="swap-icon">⇄</span></button>
+      {!theater && <button type="button" aria-label={swapLabel} title={swapLabel+' (S)'} aria-keyshortcuts="S" aria-pressed={reverse} onClick={() => changeLayout("swap")}><span className="swap-icon">⇄</span></button>}
+      <button type="button" className="theater-toggle" aria-label={theaterLabel} aria-pressed={theater}
+        title={theaterLabel+' (T)'} aria-keyshortcuts="T" onClick={() => changeLayout("theater")}>
+        <svg width="20" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <rect x="1" y="2" width="18" height="10" rx="2"/><path d="M4 16h12"/>
+        </svg>
+        <span>{pt ? 'Cinema' : 'Theater'}</span>
+      </button>
       <button type="button" aria-label={fullLabel} title={fullLabel} onClick={fullscreen}>{full ? '⤡' : '⤢'}</button>
       <button type="button" aria-label={pt ? 'Fechar' : 'Close'} onClick={() => setOpen(false)}>×</button>
       {error && <span role="status">{pt ? 'Tela cheia indisponível' : 'Fullscreen unavailable'}</span>}
     </>}
   </div>;
-  return {root, open, reverse, scale, language, idle, controls, label};
+  return {root, open, theater, reverse, scale, language, idle, controls, label};
 }

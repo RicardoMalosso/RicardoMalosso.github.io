@@ -193,6 +193,17 @@ for (const mobile of [false, true]) {
       await page.getByRole('button',{name:'Swap sides'}).click();
       await video.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
       assert.ok(await difference()>0);
+      const theater=page.getByRole("button",{name:"Theater mode"});
+      const width=(await video.boundingBox()).width;
+      await theater.click();
+      await video.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      const big=await video.boundingBox();
+      assert.ok(big.width>width);
+      assert.ok(big.y+big.height<=(await lyrics.boundingBox()).y);
+      assert.ok(await frame.evaluate(el=>el.isConnected));
+      await page.keyboard.press("t");
+      await video.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      assert.ok(await difference()>0);
       assert.equal(await page.evaluate(()=>window.testPlayer.time),1.5);
       await page.selectOption('.viewer-tools select','pt');
       assert.ok(await page.locator('.sync-en').first().isHidden());

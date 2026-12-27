@@ -211,6 +211,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, []);
+  const anchorLyrics = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
     if (!container || !immersive) {
@@ -222,6 +223,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     const to = viewer.scale / 100;
     if (!from || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       container.style.setProperty('--size', String(to));
+      anchorLyrics.current?.();
       return;
     }
     const began = performance.now();
@@ -229,6 +231,8 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     const zoom = (now: number) => {
       const t = Math.max(0, Math.min(1, (now - began) / motionMs));
       container.style.setProperty('--size', String(from + (to - from) * ease(t)));
+      // Correct reflow before paint, even if only earlier rows changed height.
+      anchorLyrics.current?.();
       if (t < 1) frame = requestAnimationFrame(zoom);
     };
     frame = requestAnimationFrame(zoom);
@@ -257,7 +261,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       const height = container.clientHeight;
       const inset = Math.max(height * .1, height * .43 - row.clientHeight / 2);
       const top = Math.round(row.offsetTop - inset);
-      if (top === target) return;
+
       // Reflow moves every preceding row. Keep the active cue anchored while
       // preserving any line change already in progress.
       if (Number.isFinite(target)) {
@@ -284,11 +288,13 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       frame = requestAnimationFrame(step);
     };
     follow();
+    anchorLyrics.current = follow;
     const resize = new ResizeObserver(follow);
     resize.observe(container);
     resize.observe(row);
     return () => {
       cancelAnimationFrame(frame);
+      anchorLyrics.current = null;
       resize.disconnect();
     };
   }, [current, rows, expanded, following, immersive, browsing, viewer.language]);
@@ -393,7 +399,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   return <section ref={viewer.root} tabIndex={immersive ? -1 : undefined}
     role={immersive ? 'dialog' : undefined} aria-modal={immersive || undefined}
     className={immersive ? 'music-player immersive' : 'music-player'}
-    data-reverse={viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
+    data-theater={viewer.theater} data-browsing={browsing} data-reverse={!viewer.theater && viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
     style={immersive ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined}
     aria-label={immersive ? viewer.label : t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     {!videoPost && title && viewer.controls}

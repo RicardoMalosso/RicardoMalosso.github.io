@@ -145,3 +145,60 @@ test('unchanged snapshot avoids document downloads',{skip:!built},async()=>{
   const {context,page,requests,errors}=await setup({manifest:{...built,unchanged:true}});
   try{await page.goto(`${origin}/en/music/${entry.slug}/`);await until(()=>requests.length>0);assert.equal(requests.length,1);assert.equal(requests[0].payload.known_id,built.id);assert.deepEqual(errors,[]);}finally{await context.close();}
 });
+
+for (const mobile of [false, true]) {
+  test(`immersive lyrics swap without restarting playback (${mobile ? 'portrait' : 'desktop'})`, async () => {
+    const {context,page,errors}=await setup({mobile});
+    try {
+      await page.route('https://i.ytimg.com/**', route=>route.abort());
+      await page.addInitScript(()=>{
+        window.YT={Player:class {
+          constructor(node, options) {
+            this.frame=document.createElement('iframe');
+            node.replaceWith(this.frame);
+            this.time=1.5;
+            window.testPlayer=this;
+            options.events.onReady();
+          }
+          getDuration(){return 120}
+          getCurrentTime(){return this.time}
+          getVolume(){return 80}
+          isMuted(){return false}
+          seekTo(time){this.time=time}
+          destroy(){this.frame.remove()}
+        }};
+      });
+      await page.goto(origin+'/en/music/runtime-song/');
+      await page.locator('.sync-row.is-current').waitFor();
+      const frame=await page.locator('.youtube-mount iframe').elementHandle();
+      await page.locator('.viewer-launch').click();
+      const video=page.locator('.player-layout'), lyrics=page.locator('.synced-lyrics');
+      const axis=mobile?'y':'x';
+      const difference=async()=> (await video.boundingBox())[axis]-(await lyrics.boundingBox())[axis];
+      assert.ok(await difference()<0);
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.getByRole('button',{name:'Swap sides'}).click();
+      await video.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+      assert.ok(await difference()>0);
+      assert.equal(await page.evaluate(()=>window.testPlayer.time),1.5);
+      await page.selectOption('.viewer-tools select','both');
+      assert.ok(await page.locator('.sync-pt').first().isVisible());
+      await page.locator('.sync-row').last().click();
+      assert.equal(await page.evaluate(()=>window.testPlayer.time),3.27);
+      await page.getByRole('button',{name:'Fullscreen',exact:true}).click();
+      await page.getByRole('button',{name:'Exit fullscreen'}).click();
+      await page.waitForFunction(()=>!document.fullscreenElement);
+      await page.keyboard.press('Escape');
+      await page.locator('.viewer-launch').click();
+      assert.ok(await difference()>0);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.keyboard.press('s');
+      await page.locator('.immersive[data-reverse=false]').waitFor();
+      assert.equal(await video.evaluate(el=>el.getAnimations().length),0);
+      assert.ok(await difference()<0);
+      await page.getByRole('button',{name:'Close',exact:true}).click();
+      assert.ok(await frame.evaluate(el=>el===document.querySelector('.youtube-mount iframe')));
+      assert.deepEqual(errors,[]);
+    } finally { await context.close(); }
+  });
+}

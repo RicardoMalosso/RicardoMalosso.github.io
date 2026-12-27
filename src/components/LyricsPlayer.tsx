@@ -1,3 +1,4 @@
+import { useImmersiveViewer } from './ImmersiveViewer';
 import { Note } from './PostMarkdown';
 import type { LyricNote } from '../types';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +22,7 @@ function youtubeApi(): Promise<YTNamespace> {
   return apiPromise!;
 }
 export type MusicPlayerConfig = { youtubeId: string; subtitles?: { en: string; 'pt-br': string }; subtitleText?: { en: string; 'pt-br': string }; lrc?: string; lyricLabel?: string; offsetMs?: number };
-export default function LyricsPlayer({ videoPost = false, config, onDuration, lyricNotes = [], originalLanguage = 'pt-BR' }: { videoPost?: boolean; lyricNotes?: LyricNote[]; originalLanguage?: string; config: MusicPlayerConfig; onDuration?: (duration: number) => void }) {
+export default function LyricsPlayer({ title, videoPost = false, config, onDuration, lyricNotes = [], originalLanguage = 'pt-BR' }: { title?: string; videoPost?: boolean; lyricNotes?: LyricNote[]; originalLanguage?: string; config: MusicPlayerConfig; onDuration?: (duration: number) => void }) {
   const annotated = (text: string, start: number, language: 'en' | 'pt-br') => {
     const notes = lyricNotes.filter(n => n.language === language && Math.abs(n.time.split(':').reduce((a, v) => a * 60 + Number(v), 0) - start) < 0.005);
     const parts: React.ReactNode[] = []; let cursor = 0;
@@ -39,6 +40,8 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const ptLocale = i18n.language.toLowerCase().startsWith('pt');
+  const viewer = useImmersiveViewer(ptLocale);
+  const immersive = viewer.open;
   const fullscreenLabel = fullscreen ? (ptLocale ? 'Sair da tela cheia' : 'Exit fullscreen') : videoPost
     ? (ptLocale ? 'Tela cheia' : 'Fullscreen')
     : (ptLocale ? 'Tela cheia com letras' : 'Fullscreen with lyrics');
@@ -46,7 +49,7 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
     const changed = () => {
       const active = document.fullscreenElement === videoShell.current;
       setFullscreen(active);
-      if (!active) fullscreenButton.current?.focus({preventScroll: true});
+      if (!active && !videoShell.current?.closest(".immersive")) fullscreenButton.current?.focus({preventScroll: true});
     };
     document.addEventListener('fullscreenchange', changed);
     return () => document.removeEventListener('fullscreenchange', changed);
@@ -112,7 +115,14 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
   const [time, setTime] = useState(0); const [duration, setDuration] = useState(0); const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(100); const [muted, setMuted] = useState(false);
   const [highlight, setHighlight] = useState<{top: number; height: number} | null>(null);
-  const [expanded, setExpanded] = useState(true); const [following, setFollowing] = useState(true);
+  const [articleExpanded, setExpanded] = useState(true); const [following, setFollowing] = useState(true);
+  const expanded = immersive || articleExpanded;
+  const [browsing, setBrowsing] = useState(false);
+  const resumeTimer = useRef(0);
+  useEffect(() => {
+    setBrowsing(false);
+    return () => clearTimeout(resumeTimer.current);
+  }, [immersive]);
   const [scrubbing, setScrubbing] = useState(false); const [scrubTime, setScrubTime] = useState(0);
   const [scriptMessage, setScriptMessage] = useState(false);
   const defaultOffsetMs = config.offsetMs ?? 0;
@@ -161,7 +171,7 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
             setPlaying(event.data === 1);
             // An explicit play while a note is open overrides its pending auto-resume.
             if (event.data === 1 && notePlayback.current.open > 0) notePlayback.current.resume = false;
-            if (event.data === 1 && !started.current) { started.current = true; if (document.fullscreenElement !== videoShell.current) (videoPost ? videoShell : lyricsHeader).current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+            if (event.data === 1 && !started.current) { started.current = true; if (!videoShell.current?.closest(".immersive") && document.fullscreenElement !== videoShell.current) (videoPost ? videoShell : lyricsHeader).current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
           },
           onError: () => { if (!cancelled) setPlayerError(true); },
         },
@@ -198,15 +208,27 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, []);
-  useEffect(() => {
-    if (!expanded || !following || current < 0) return;
-    const container = lyricsRef.current; const row = container?.querySelector<HTMLElement>('[data-current="true"]');
-    if (!container || !row) return;
-    container.scrollTo({top: row.offsetTop - container.clientHeight / 2 + row.clientHeight / 2, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-  }, [current, expanded, following]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
-    if (!container) return;
+    if (!container || !expanded || (immersive ? browsing : !following)) return;
+    const row = container.querySelector<HTMLElement>('[data-current="true"]') ??
+      (immersive ? container.querySelector<HTMLElement>('.sync-row') : null);
+    if (!row) return;
+    const follow = () => {
+      const height = container.clientHeight;
+      const inset = immersive ? Math.max(height * .1, height * .43 - row.clientHeight / 2) : (height - row.clientHeight) / 2;
+      container.scrollTo({top: row.offsetTop - inset, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    };
+    follow();
+    if (!immersive) return;
+    const resize = new ResizeObserver(follow);
+    resize.observe(container);
+    resize.observe(row);
+    return () => resize.disconnect();
+  }, [current, rows, expanded, following, immersive, browsing, viewer.scale, viewer.language]);
+  useLayoutEffect(() => {
+    const container = lyricsRef.current;
+    if (!container || immersive) return;
     const update = () => {
       const row = container.querySelector<HTMLElement>('[data-current="true"]');
       setHighlight(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
@@ -216,8 +238,13 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
     observer.observe(container);
     for (const row of container.querySelectorAll('.sync-row')) observer.observe(row);
     return () => observer.disconnect();
-  }, [current, center, expanded, rows]);
-  const stopFollowing = () => { if (expanded) setFollowing(false); };
+  }, [current, center, expanded, rows, immersive]);
+  const stopFollowing = () => {
+    if (!immersive) { if (expanded) setFollowing(false); return; }
+    setBrowsing(true);
+    clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
+  };
   const draggingLyrics = useRef(false);
   const startLyricSelection = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !(event.target instanceof Element)) return;
@@ -297,7 +324,13 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
   }, [rows, track, videoPost]);
   const caption = cue && adjustedTime >= cue.start && adjustedTime < cue.end
     ? pairs.get(current) ?? [cue.text] : null;
-  return <section className="music-player" aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
+  return <section ref={viewer.root} tabIndex={immersive ? -1 : undefined}
+    role={immersive ? 'dialog' : undefined} aria-modal={immersive || undefined}
+    className={immersive ? 'music-player immersive' : 'music-player'}
+    data-reverse={viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
+    style={immersive ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`, '--size': viewer.scale / 100} as React.CSSProperties : undefined}
+    aria-label={immersive ? viewer.label : t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
+    {!videoPost && title && viewer.controls}
     <div className="player-layout">
       <div ref={videoShell} className="youtube-shell"><div ref={mount} className="youtube-mount"/>
         <button ref={fullscreenButton} className="lyrics-fullscreen-button" type="button" onClick={toggleFullscreen} aria-label={fullscreenLabel} aria-pressed={fullscreen}>{fullscreen ? '⤡' : '⤢'} {fullscreenLabel}</button>
@@ -321,7 +354,7 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
           </div>)}
           {loadError && <p role="status">{t(videoPost ? 'captionError' : loadError)}</p>}
         </div>}<noscript><a href={`https://www.youtube.com/watch?v=${config.youtubeId}`}>{t('watchOnYoutube')} ↗</a></noscript>{playerError && <p className="player-error">{t('videoError')} <a href={`https://www.youtube.com/watch?v=${config.youtubeId}`}>{t('watchOnYoutube')} ↗</a></p>}</div>
-      {!videoPost && <div className="music-controls"><div className="control-top"><button className="play-control" onClick={toggle} disabled={!ready || playerError} aria-label={t(playing ? 'pauseAudio' : 'playAudio')}>{playing ? 'Ⅱ' : '▶'}</button><div><strong>{t('videoPlayback')}</strong><p>{t('keyboardHelp')}</p></div></div><label className="sr-only" htmlFor="music-seek">{t('seek')}</label><input id="music-seek" className="music-seek" type="range" min={0} max={duration || 0} step="0.1" disabled={!ready || !duration} value={Math.min(shownTime, duration || 0)} onPointerDown={() => {setScrubTime(time);setScrubbing(true);}} onChange={e => { const value = Number(e.target.value); setScrubTime(value); if (!scrubbing) seek(value); }} onPointerUp={e => { seek(Number(e.currentTarget.value));setScrubbing(false); }} onPointerCancel={() => setScrubbing(false)}/><div className="player-times mono"><span>{formatTime(shownTime)}</span><span>{formatTime(duration)}</span></div><div className="volume-controls"><button type="button" className="volume-mute" onClick={toggleMute} disabled={!ready || playerError} aria-label={t(muted || volume === 0 ? 'unmute' : 'mute')} aria-pressed={muted || volume === 0}>{muted || volume === 0 ? '🔇' : '🔊'}</button><label htmlFor="music-volume">{t('volume')}</label><input id="music-volume" type="range" min={0} max={100} step={1} value={muted ? 0 : volume} disabled={!ready || playerError} onChange={e => changeVolume(Number(e.target.value))}/><span className="mono">{muted ? 0 : volume}%</span></div>
+      {!videoPost && <div className="music-controls"><div className="control-top"><button className="play-control" onClick={toggle} disabled={!ready || playerError} aria-label={t(playing ? 'pauseAudio' : 'playAudio')}>{playing ? 'Ⅱ' : '▶'}</button><div><strong>{immersive ? title : t('videoPlayback')}</strong><p>{t('keyboardHelp')}</p></div></div><label className="sr-only" htmlFor="music-seek">{t('seek')}</label><input id="music-seek" className="music-seek" type="range" min={0} max={duration || 0} step="0.1" disabled={!ready || !duration} value={Math.min(shownTime, duration || 0)} onPointerDown={() => {setScrubTime(time);setScrubbing(true);}} onChange={e => { const value = Number(e.target.value); setScrubTime(value); if (!scrubbing) seek(value); }} onPointerUp={e => { seek(Number(e.currentTarget.value));setScrubbing(false); }} onPointerCancel={() => setScrubbing(false)}/><div className="player-times mono"><span>{formatTime(shownTime)}</span><span>{formatTime(duration)}</span></div><div className="volume-controls"><button type="button" className="volume-mute" onClick={toggleMute} disabled={!ready || playerError} aria-label={t(muted || volume === 0 ? 'unmute' : 'mute')} aria-pressed={muted || volume === 0}>{muted || volume === 0 ? '🔇' : '🔊'}</button><label htmlFor="music-volume">{t('volume')}</label><input id="music-volume" type="range" min={0} max={100} step={1} value={muted ? 0 : volume} disabled={!ready || playerError} onChange={e => changeVolume(Number(e.target.value))}/><span className="mono">{muted ? 0 : volume}%</span></div>
         <label className="pause-on-hover-toggle"><input type="checkbox" checked={pauseOnLyricHover} onChange={e => changePauseOnLyricHover(e.target.checked)}/>{t('pauseOnLyricHover')}</label>
         {!ready && !playerError && <p className="player-status">{t('loadingPlayer')}</p>}</div>}
     </div>
@@ -333,10 +366,10 @@ export default function LyricsPlayer({ videoPost = false, config, onDuration, ly
         draggingLyrics.current = true;
       }
     }} onCopy={copyLyrics} onWheel={stopFollowing} onTouchMove={stopFollowing} onKeyDown={e => {if (['PageUp','PageDown','Home','End'].includes(e.key)) stopFollowing();}} tabIndex={expanded ? 0 : undefined} aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
-      <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
+      <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setBrowsing(false); setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-distance={immersive ? Math.min(3, Math.abs(index - center)) : undefined} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
         if (e.detail && draggingLyrics.current) return;
         seek(videoTimeForLyric(row.start, offsetMs));
-        setFollowing(true);
+        setBrowsing(false); setFollowing(true);
       }} aria-label={`${formatTime(videoTimeForLyric(row.start, offsetMs))} ${row.en?.text || ''} ${row.pt?.text || ''}`}><span className="sync-time mono">{formatTime(videoTimeForLyric(row.start, offsetMs))}</span><span className="sync-en" lang="en">{annotated(row.en?.text || '', row.en?.start ?? row.start, 'en')}</span><span className={originalLanguage === 'es-PR' ? 'sync-pt mixed-lyrics-text' : 'sync-pt'} lang={config.lrc === undefined ? originalLanguage : undefined}>{annotated(row.pt?.text || '', row.pt?.start ?? row.start, 'pt-br')}</span></div>)}
       {!rows.length && !loadError && <p className="player-status">{t(videoPost ? 'loadingCaptions' : config.lrc !== undefined ? 'chooseSyncedLyrics' : 'loadingLyrics')}</p>}
     </div>

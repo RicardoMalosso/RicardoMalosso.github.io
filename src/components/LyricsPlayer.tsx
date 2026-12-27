@@ -8,6 +8,9 @@ import { selectedRow, alignLyrics, formatTime, nearbyRow, lyricTime, videoTimeFo
 import type { Cue, LyricRow } from '../lyrics';
 import { parseLrc } from '../lrclib';
 
+const motionMs = 370;
+const ease = (t: number) => t * t * (3 - 2 * t);
+
 type Player = { getCurrentTime(): number; getDuration(): number; getPlayerState(): number; playVideo(): void; pauseVideo(): void; seekTo(seconds: number, allowSeekAhead: boolean): void; setVolume(value: number): void; getVolume(): number; mute(): void; unMute(): void; isMuted(): boolean; destroy(): void };
 type YTNamespace = { Player: new (element: HTMLElement, options: object) => Player };
 declare global { interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void } }
@@ -210,6 +213,29 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, []);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
+    if (!container || !immersive) {
+      container?.style.removeProperty('--size');
+      return;
+    }
+    // Start from the rendered size so another click can reverse an unfinished zoom.
+    const from = Number(container.style.getPropertyValue('--size'));
+    const to = viewer.scale / 100;
+    if (!from || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      container.style.setProperty('--size', String(to));
+      return;
+    }
+    const began = performance.now();
+    let frame = 0;
+    const zoom = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - began) / motionMs));
+      container.style.setProperty('--size', String(from + (to - from) * ease(t)));
+      if (t < 1) frame = requestAnimationFrame(zoom);
+    };
+    frame = requestAnimationFrame(zoom);
+    return () => cancelAnimationFrame(frame);
+  }, [immersive, viewer.scale]);
+  useLayoutEffect(() => {
+    const container = lyricsRef.current;
     if (!container || !expanded || (immersive ? browsing : !following)) return;
     const row = container.querySelector<HTMLElement>('[data-current="true"]') ??
       (immersive ? container.querySelector<HTMLElement>('.sync-row') : null);
@@ -223,16 +249,23 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     // Ease between cues, leaving time to read even in fast passages.
     const next = rows[current + 1];
     const gap = current >= 0 && next ? next.start - rows[current].start : Infinity;
-    const durationMs = Math.min(370, gap * 1000 * .7);
+    const durationMs = Math.min(motionMs, gap * 1000 * .7);
     let frame = 0;
     let target = NaN;
+    let remaining = 0;
     const follow = () => {
       const height = container.clientHeight;
       const inset = Math.max(height * .1, height * .43 - row.clientHeight / 2);
       const top = Math.round(row.offsetTop - inset);
       if (top === target) return;
+      // Reflow moves every preceding row. Keep the active cue anchored while
+      // preserving any line change already in progress.
+      if (Number.isFinite(target)) {
+        target = top;
+        container.scrollTop = target - remaining;
+        return;
+      }
       target = top;
-      cancelAnimationFrame(frame);
       const start = container.scrollTop;
       const distance = top - start;
       // Jump directly on distant seeks instead of racing through intervening lyrics.
@@ -240,11 +273,12 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
         container.scrollTop = top;
         return;
       }
+      remaining = distance;
       const began = performance.now();
       const step = (now: number) => {
         const t = Math.max(0, Math.min(1, (now - began) / durationMs));
-        const eased = t * t * (3 - 2 * t);
-        container.scrollTop = start + distance * eased;
+        remaining = distance * (1 - ease(t));
+        container.scrollTop = target - remaining;
         if (t < 1) frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
@@ -257,7 +291,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       cancelAnimationFrame(frame);
       resize.disconnect();
     };
-  }, [current, rows, expanded, following, immersive, browsing, viewer.scale, viewer.language]);
+  }, [current, rows, expanded, following, immersive, browsing, viewer.language]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;
     if (!container || immersive) return;
@@ -360,7 +394,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     role={immersive ? 'dialog' : undefined} aria-modal={immersive || undefined}
     className={immersive ? 'music-player immersive' : 'music-player'}
     data-reverse={viewer.reverse} data-idle={viewer.idle} data-language={viewer.language}
-    style={immersive ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`, '--size': viewer.scale / 100} as React.CSSProperties : undefined}
+    style={immersive ? {'--art': `url("https://i.ytimg.com/vi/${encodeURIComponent(config.youtubeId)}/hqdefault.jpg")`} as React.CSSProperties : undefined}
     aria-label={immersive ? viewer.label : t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
     {!videoPost && title && viewer.controls}
     <div className="player-layout">

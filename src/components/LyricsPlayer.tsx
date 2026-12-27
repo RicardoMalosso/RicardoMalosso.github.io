@@ -214,17 +214,49 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     const row = container.querySelector<HTMLElement>('[data-current="true"]') ??
       (immersive ? container.querySelector<HTMLElement>('.sync-row') : null);
     if (!row) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!immersive) {
+      container.scrollTo({top: row.offsetTop - (container.clientHeight - row.clientHeight) / 2, behavior: reduced ? 'instant' : 'smooth'});
+      return;
+    }
+
+    // Ease between cues, leaving time to read even in fast passages.
+    const next = rows[current + 1];
+    const gap = current >= 0 && next ? next.start - rows[current].start : Infinity;
+    const durationMs = Math.min(680, gap * 1000 * .7);
+    let frame = 0;
+    let target = NaN;
     const follow = () => {
       const height = container.clientHeight;
-      const inset = immersive ? Math.max(height * .1, height * .43 - row.clientHeight / 2) : (height - row.clientHeight) / 2;
-      container.scrollTo({top: row.offsetTop - inset, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+      const inset = Math.max(height * .1, height * .43 - row.clientHeight / 2);
+      const top = Math.round(row.offsetTop - inset);
+      if (top === target) return;
+      target = top;
+      cancelAnimationFrame(frame);
+      const start = container.scrollTop;
+      const distance = top - start;
+      // Jump directly on distant seeks instead of racing through intervening lyrics.
+      if (reduced || durationMs <= 0 || Math.abs(distance) > height || Math.abs(distance) < 1) {
+        container.scrollTop = top;
+        return;
+      }
+      const began = performance.now();
+      const step = (now: number) => {
+        const t = Math.max(0, Math.min(1, (now - began) / durationMs));
+        const eased = t * t * (3 - 2 * t);
+        container.scrollTop = start + distance * eased;
+        if (t < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
     };
     follow();
-    if (!immersive) return;
     const resize = new ResizeObserver(follow);
     resize.observe(container);
     resize.observe(row);
-    return () => resize.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+    };
   }, [current, rows, expanded, following, immersive, browsing, viewer.scale, viewer.language]);
   useLayoutEffect(() => {
     const container = lyricsRef.current;

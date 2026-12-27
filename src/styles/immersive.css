@@ -7,6 +7,16 @@
   padding:8px 14px; border-radius:24px; font:inherit; font-size:14px; cursor:pointer;
 }
 .viewer-tools button:hover { background:#8883 }
+@keyframes viewer-pulse {
+  50% {
+    border-color:var(--accent);
+    background:color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .viewer-launch[data-pulse=true]:not(:hover) { animation:viewer-pulse 1.8s ease-in-out infinite }
+}
 html:has(.music-player.immersive) { overflow:hidden }
 .music-player.immersive {
   --fg:white; --accent:#fff; --muted:#ffffffbf; --line:#ffffff35; --bg:#ffffff18;

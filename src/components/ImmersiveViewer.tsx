@@ -2,13 +2,24 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import '../styles/immersive.css';
 
 const preference = 'lyrics.videoLast';
+const seenKey = 'lyrics.immersiveViewerSeen';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function useImmersiveViewer(pt: boolean) {
   const root = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [reverse, setReverse] = useState(false);
-  const [language, setLanguage] = useState(pt ? 'pt' : 'en');
+  const [language, setLanguage] = useState('both');
+  const [pulse, setPulse] = useState(false);
+  useLayoutEffect(() => {
+    try { setPulse(localStorage.getItem(seenKey) !== 'true'); }
+    catch { setPulse(true); }
+  }, []);
+  const dismissPulse = () => {
+    if (!pulse) return;
+    setPulse(false);
+    try { localStorage.setItem(seenKey, 'true'); } catch { /* storage disabled */ }
+  };
   const [scale, setScale] = useState(100);
   const [idle, setIdle] = useState(false);
   const [full, setFull] = useState(false);
@@ -98,7 +109,9 @@ export function useImmersiveViewer(pt: boolean) {
   const swapLabel = pt ? 'Trocar lados' : 'Swap sides';
   const fullLabel = full ? (pt ? 'Sair da tela cheia' : 'Exit fullscreen') : (pt ? 'Tela cheia' : 'Fullscreen');
   const controls = <div className="viewer-tools">
-    <button type="button" className="viewer-launch" onClick={() => {
+    <button type="button" className="viewer-launch" data-pulse={pulse}
+      onPointerEnter={dismissPulse} onClick={() => {
+      dismissPulse();
       try { setReverse(localStorage.getItem(preference) === 'true'); } catch { /* use session value */ }
       setFull(false); setError(false); setOpen(true);
     }}>{label} ↗</button>

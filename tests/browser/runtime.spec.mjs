@@ -156,7 +156,7 @@ for (const mobile of [false, true]) {
           constructor(node, options) {
             this.frame=document.createElement('iframe');
             node.replaceWith(this.frame);
-            this.time=1.5;
+            this.time=1.5; this.events=options.events;
             window.testPlayer=this;
             options.events.onReady();
           }
@@ -169,7 +169,7 @@ for (const mobile of [false, true]) {
         }};
       });
       await page.goto(origin+'/en/music/runtime-song/');
-      await page.locator('.sync-row.is-current').waitFor();
+      await page.locator('.sync-row.is-current').waitFor({state:'attached'});
       const launch=page.locator('.viewer-launch');
       await page.emulateMedia({reducedMotion:'no-preference'});
       await page.locator('.viewer-launch[data-pulse=true]').waitFor();
@@ -178,10 +178,22 @@ for (const mobile of [false, true]) {
       await page.mouse.move(0,0);
       assert.equal(await launch.evaluate(el=>getComputedStyle(el).animationName),'none');
       await page.reload();
-      await page.locator('.sync-row.is-current').waitFor();
+      await page.locator('.sync-row.is-current').waitFor({state:'attached'});
       const frame=await page.locator(".youtube-mount iframe").elementHandle();
       assert.equal(await launch.getAttribute('data-pulse'),'false');
-      await launch.click();
+      assert.ok(await page.locator('.synced-lyrics').isHidden());
+      await page.evaluate(()=>window.testPlayer.events.onStateChange({data:1}));
+      await page.locator('.immersive').waitFor();
+      await page.getByRole('button',{name:'Read article'}).click();
+      await page.locator('[data-view=mini]').waitFor();
+      assert.ok(await page.locator('.sync-row.is-current .sync-pt').isVisible());
+      assert.ok(await page.locator('.sync-row.is-current .sync-en').isVisible());
+      assert.ok(await frame.evaluate(el=>el.isConnected));
+      assert.equal(await page.evaluate(()=>localStorage.getItem('lyrics.playbackView')),'mini');
+      if (mobile) assert.ok((await page.locator('[data-view=mini]').boundingBox()).height < 250);
+      await page.keyboard.press('f');
+      await page.locator('.immersive').waitFor();
+      assert.equal(await page.evaluate(()=>localStorage.getItem('lyrics.playbackView')),'immersive');
       assert.equal(await page.locator('.viewer-tools select').inputValue(),'both');
       assert.ok(await page.locator('.sync-en').first().isVisible());
       assert.ok(await page.locator('.sync-pt').first().isVisible());
@@ -221,8 +233,14 @@ for (const mobile of [false, true]) {
       await page.locator('.immersive[data-reverse=false]').waitFor();
       assert.equal(await video.evaluate(el=>el.getAnimations().length),0);
       assert.ok(await difference()<0);
-      await page.getByRole('button',{name:'Close',exact:true}).click();
       assert.ok(await frame.evaluate(el=>el===document.querySelector('.youtube-mount iframe')));
+      await page.getByRole('button',{name:'Read article'}).click();
+      await page.reload();
+      await page.locator('[data-ready=true]').waitFor();
+      await page.evaluate(()=>window.testPlayer.events.onStateChange({data:1}));
+      await page.locator('[data-view=mini]').waitFor();
+      await page.getByRole('button',{name:'Close',exact:true}).click();
+      assert.ok(await page.locator('[data-view=preview]').isVisible());
       assert.deepEqual(errors,[]);
     } finally { await context.close(); }
   });

@@ -136,3 +136,73 @@ html:has(.music-player.immersive) { overflow:hidden }
   .immersive[data-theater=true] .player-layout { width:55%; min-width:0; max-height:100% }
   .immersive[data-theater=true] .synced-lyrics.is-expanded { height:100% }
 }
+
+.immersive .read-article { display:inline-flex; align-items:center; justify-content:center; gap:8px }
+@media (max-width:650px) {
+  .immersive .read-article span,.immersive .theater-toggle span { display:none }
+  .immersive .viewer-tools { right:0; width:100%; gap:3px; justify-content:center }
+  .immersive .viewer-tools :is(button,select) { min-width:32px; padding-inline:5px }
+}
+@media (max-width:355px) {
+  .immersive .viewer-tools :is(button,select) { min-width:28px; padding-inline:3px; font-size:12px }
+}
+/* Preserve the accessible transcript when scripts or the video API are unavailable. */
+.music-player[data-view=preview] .player-layout { display:flex; flex-direction:column; gap:16px }
+.music-player[data-view=preview] .player-layout > * { width:100%; padding:0 }
+.music-player[data-view=preview][data-ready=true] :is(.synced-lyrics,.lyric-controls,.lyrics-fullscreen-button) { display:none }
+.music-player[data-view=preview] .youtube-shell { overflow:hidden; border-radius:10px }
+.music-player[data-view=preview] .music-controls {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+}
+.music-player[data-view=preview] .control-top div { display:none }
+.music-player[data-view=preview] .music-seek { flex:1; min-width:80px; margin:0 }
+.music-player[data-view=preview] .player-times { gap:8px }
+.music-player[data-view=preview] :is(.volume-controls,.pause-on-hover-toggle) { margin:0 }
+.music-player[data-view=preview] .volume-controls input { width:90px }
+
+.music-player[data-view=mini] {
+  position:fixed; z-index:850; right:20px; bottom:20px; width:380px;
+  padding:10px; margin:0; border-radius:16px; background:#19161f; color:#fff;
+  box-shadow:0 10px 40px #0005; border:1px solid #ffffff26;
+  max-height:calc(100dvh - 32px); overflow:auto;
+}
+[data-view=mini] .viewer-tools { justify-content:start; margin:0 0 8px }
+[data-view=mini] .viewer-launch,[data-view=mini] .mini-close {
+  color:white; border:0; background:#ffffff12; border-radius:24px;
+  padding:0 12px; height:32px; font-size:14px; cursor:pointer;
+}
+[data-view=mini] .mini-close { position:absolute; top:10px; right:10px; font-size:20px }
+[data-view=mini] .player-layout { display:block }
+[data-view=mini] .youtube-shell { border-radius:9px; overflow:hidden }
+[data-view=mini] :is(.music-controls,.lyrics-fullscreen-button,.lyric-controls,.lyrics-sync,.player-footer,.lyric-highlight,.sync-time,.sync-row:not(.is-current)) { display:none }
+[data-view=mini] .synced-lyrics.is-expanded { margin:0; height:100px; max-height:100px }
+[data-view=mini] .sync-row.is-current { display:block; text-align:center; padding:10px 4px 2px; font-size:16px; color:white; line-height:1.35; background:none; border:none }
+[data-view=mini] .sync-row > :is(.sync-en,.sync-pt) { display:block; color:inherit; text-align:center; font-weight:600 }
+[data-view=mini] .sync-row .sync-en:not(:empty) + .sync-pt { font-size:14px; opacity:.78; margin-top:4px }
+@media (min-width:901px) {
+  .article:has([data-view=mini]) { padding-right:max(0px,calc(420px - (100vw - 100%) / 2)) }
+}
+@media (max-width:900px) {
+  .article:has([data-view=mini]) { padding-bottom:260px }
+  .music-player[data-view=mini] { width:min(100%,580px); right:50%; transform:translateX(50%); bottom:0; border-radius:14px 14px 0 0; padding-bottom:max(8px,env(safe-area-inset-bottom)) }
+}
+@media (max-width:900px) and (min-height:531px) {
+  .music-player[data-view=mini] {
+    display:grid; grid-template-columns:200px minmax(0,1fr); grid-template-rows:32px 160px;
+    gap:8px; padding:8px 8px max(8px,env(safe-area-inset-bottom));
+  }
+  [data-view=mini] .player-layout { grid-column:1; grid-row:1/3 }
+  [data-view=mini] .viewer-tools { grid-column:2; grid-row:1; margin:0; width:auto; justify-content:start }
+  [data-view=mini] .mini-close { top:8px; right:8px }
+  [data-view=mini] :is(.viewer-launch,.mini-close) { font-size:12px; padding:0 6px }
+  [data-view=mini] .synced-lyrics.is-expanded { grid-column:2; grid-row:2; height:100%; max-height:100%; overflow-wrap:anywhere }
+  [data-view=mini] .sync-row.is-current { padding:4px 0; font-size:14px }
+  [data-view=mini] .sync-row .sync-en:not(:empty) + .sync-pt { font-size:13px }
+}
+@media (max-height:530px) and (max-width:900px) {
+  .article:has([data-view=mini]) { padding-right:44vw; padding-bottom:0 }
+  .music-player[data-view=mini] { width:43vw; min-width:224px; right:0; transform:none }
+}
+
+.music-player[data-transitioning], .music-player[data-transitioning] .player-layout { overflow:visible }
+.music-player[data-transitioning] .youtube-shell { z-index:4 }

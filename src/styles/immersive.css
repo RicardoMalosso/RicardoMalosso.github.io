@@ -244,7 +244,7 @@ html:has(.music-player.immersive) { overflow:hidden }
 
 .immersive .synced-lyrics .post-note > button {
   color:inherit; border:0; cursor:help;
-  text-decoration:underline dotted #ebdbb288 1px;
+  text-decoration:underline dotted #ebdbb2cc 2px;
   text-underline-offset:.19em;
   transition:color .15s, text-decoration-color .15s;
 }

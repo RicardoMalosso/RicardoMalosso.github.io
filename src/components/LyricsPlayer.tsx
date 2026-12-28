@@ -347,6 +347,96 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
   };
   const draggingLyrics = useRef(false);
+  // Keep the native selection (including its direction) as new lines enter the pane.
+  useEffect(() => {
+    const pane = lyricsRef.current;
+    if (!pane || !immersive) return;
+    let start: MouseEvent | null = null;
+    let pointer: MouseEvent | null = null;
+    let frame = 0, previous = 0, position = 0;
+    const finish = () => {
+      if (!start) return;
+      start = pointer = null;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (draggingLyrics.current) {
+        clearTimeout(resumeTimer.current);
+        resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
+      }
+    };
+    const scroll = (now: number) => {
+      frame = 0;
+      if (!pointer) return;
+      const box = pane.getBoundingClientRect();
+      const edge = Math.min(80, box.height * .18);
+      const y = pointer.clientY;
+      const depth = Math.min(1, Math.max(box.top + edge - y, y - box.bottom + edge) / edge);
+      if (depth <= 0) return;
+      const elapsed = Math.min(40, now - previous);
+      previous = now;
+      // Integrate from our last target so native drag scrolling cannot compound the speed.
+      const direction = y < box.top + edge ? -1 : 1;
+      position = Math.min(pane.scrollHeight - pane.clientHeight,
+        Math.max(0, position + direction * elapsed * .48 * depth ** 2));
+      pane.scrollTop = position;
+
+      const selection = window.getSelection();
+      if (selection && pane.contains(selection.anchorNode)) {
+        const x = Math.max(box.left + 1, Math.min(box.right - 1, pointer.clientX));
+        const hitY = Math.max(box.top + 1, Math.min(box.bottom - 1, y));
+        const caret = document.caretPositionFromPoint?.(x, hitY);
+        const range = caret ? null : document.caretRangeFromPoint?.(x, hitY);
+        const node = caret?.offsetNode ?? range?.startContainer;
+        const offset = caret?.offset ?? range?.startOffset;
+        if (node && offset !== undefined && pane.contains(node) &&
+            (selection.focusNode !== node || selection.focusOffset !== offset)) {
+          selection.extend(node, offset);
+        }
+      }
+      frame = requestAnimationFrame(scroll);
+    };
+    const down = (event: MouseEvent) => {
+      if (event.button === 0 && event.target instanceof Element && event.target.closest('.sync-en,.sync-pt')) start = event;
+    };
+    const move = (event: MouseEvent) => {
+      if (!start) return;
+      if (!(event.buttons & 1)) return finish();
+      if (!pointer && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 4) return;
+      if (!pointer) {
+        draggingLyrics.current = true;
+        clearTimeout(resumeTimer.current);
+        setBrowsing(true);
+      }
+      pointer = event;
+      if (!frame) {
+        position = pane.scrollTop;
+        previous = performance.now();
+        frame = requestAnimationFrame(scroll);
+      }
+    };
+    const highlight = () => {
+      const selection = window.getSelection();
+      const range = selection && !selection.isCollapsed && pane.contains(selection.anchorNode)
+        ? selection.getRangeAt(0) : null;
+      for (const row of pane.querySelectorAll('.sync-row')) {
+        row.toggleAttribute('data-selected', !!range?.intersectsNode(row));
+      }
+    };
+    pane.addEventListener('mousedown', down);
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', finish);
+    window.addEventListener('blur', finish);
+    document.addEventListener('selectionchange', highlight);
+    return () => {
+      cancelAnimationFrame(frame);
+      pane.removeEventListener('mousedown', down);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', finish);
+      window.removeEventListener('blur', finish);
+      document.removeEventListener('selectionchange', highlight);
+      pane.querySelectorAll('[data-selected]').forEach(row => row.removeAttribute('data-selected'));
+    };
+  }, [immersive]);
   const startLyricSelection = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !(event.target instanceof Element)) return;
     draggingLyrics.current = false;

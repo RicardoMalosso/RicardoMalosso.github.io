@@ -286,3 +286,12 @@ html:has(.music-player.immersive) { overflow:hidden }
 @media (prefers-reduced-motion:no-preference) {
   .lyric-break i { transition:opacity .35s ease }
 }
+
+/* Keep the other language transparent when copying one column. */
+.immersive .synced-lyrics :where(.sync-en,.sync-pt,.sync-en *,.sync-pt *)::selection {
+  background:#fe8019;
+  color:#282828;
+  text-shadow:none;
+}
+.immersive .synced-lyrics .sync-row[data-selected] { opacity:1; filter:none }
+.immersive .synced-lyrics .sync-row[data-selected] .sync-pt { opacity:1 }

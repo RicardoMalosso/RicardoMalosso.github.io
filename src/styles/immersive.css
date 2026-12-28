@@ -92,6 +92,9 @@ html:has(.music-player.immersive) { overflow:hidden }
 .immersive .sync-row[data-distance="3"] { opacity:.28; filter:blur(1.5px) }
 .immersive .synced-lyrics .sync-row:is(:hover,:focus-within,:has(.note-open)) { opacity:1; filter:none }
 .immersive :is(.viewer-tools,.music-controls) { transition:opacity .3s }
+@media (any-hover:hover) {
+  .immersive[data-idle=true], .immersive[data-idle=true] * { cursor:none !important }
+}
 @media (hover:hover) {
   .immersive[data-idle=true] :is(.viewer-tools,.music-controls):not(:hover,:focus-within) { opacity:.18 }
 }

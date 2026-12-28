@@ -124,7 +124,7 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
     const wake = () => {
       setIdle(false);
       clearTimeout(timer);
-      timer = window.setTimeout(() => setIdle(true), 3000);
+      timer = window.setTimeout(() => setIdle(true), 2000);
     };
     const key = (e: KeyboardEvent) => {
       wake();
@@ -137,12 +137,16 @@ export function useImmersiveViewer(pt: boolean, title: string | undefined, onClo
     wake();
     stage.addEventListener('pointermove', wake);
     stage.addEventListener('pointerdown', wake);
+    stage.addEventListener('wheel', wake, {passive:true});
+    stage.addEventListener('pointerup', wake);
     window.addEventListener('keydown', key);
     document.addEventListener('fullscreenchange', changed);
     return () => {
       clearTimeout(timer);
       stage.removeEventListener('pointermove', wake);
       stage.removeEventListener('pointerdown', wake);
+      stage.removeEventListener('wheel', wake);
+      stage.removeEventListener('pointerup', wake);
       window.removeEventListener('keydown', key);
       document.removeEventListener('fullscreenchange', changed);
       siblings.forEach(el => el.removeAttribute('inert'));

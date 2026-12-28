@@ -4,7 +4,7 @@ import type { LyricNote } from '../types';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { base } from '../data';
-import { selectedRow, alignLyrics, formatTime, nearbyRow, lyricTime, videoTimeForLyric } from '../lyrics';
+import { withInstrumentalBreaks, selectedRow, alignLyrics, formatTime, nearbyRow, lyricTime, videoTimeForLyric } from '../lyrics';
 import type { Cue, LyricRow } from '../lyrics';
 import { parseLrc } from '../lrclib';
 
@@ -119,7 +119,7 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       } catch { state.resume = false; }
     }
   };
-  const [rows, setRows] = useState<LyricRow[]>(() => config.subtitleText ? alignLyrics(parseLrc(config.subtitleText['pt-br'], videoPost), parseLrc(config.subtitleText.en, videoPost)) : []); const [loadError, setLoadError] = useState('');
+  const [lyrics, setRows] = useState<LyricRow[]>(() => config.subtitleText ? alignLyrics(parseLrc(config.subtitleText['pt-br'], videoPost), parseLrc(config.subtitleText.en, videoPost)) : []); const [loadError, setLoadError] = useState('');
   const [playerError, setPlayerError] = useState(false); const [ready, setReady] = useState(false);
   const [time, setTime] = useState(0); const [duration, setDuration] = useState(0); const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(100); const [muted, setMuted] = useState(false);
@@ -208,8 +208,15 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
   }, [ready, onDuration]);
   const shownTime = scrubbing ? scrubTime : time;
   const adjustedTime = lyricTime(shownTime, offsetMs);
-  const current = useMemo(() => selectedRow(rows, adjustedTime), [rows, adjustedTime]);
-  const center = useMemo(() => nearbyRow(rows, adjustedTime), [rows, adjustedTime]);
+  const showBreaks = immersive || viewer.mini;
+  const rows = useMemo(() => showBreaks ? withInstrumentalBreaks(lyrics, offsetMs) : lyrics,
+    [showBreaks, lyrics, offsetMs]);
+  const current = useMemo(() => {
+    // A synthetic break takes precedence over the preceding open-ended LRC line.
+    const marker = showBreaks ? rows.findIndex(row => row.instrumental && adjustedTime >= row.start && adjustedTime < row.end) : -1;
+    return marker >= 0 ? marker : selectedRow(rows, adjustedTime);
+  }, [rows, adjustedTime, showBreaks]);
+  const center = current >= 0 ? current : nearbyRow(rows, adjustedTime);
   const displayed = expanded ? rows.map((row, index) => ({row, index})) : rows.map((row, index) => ({row, index})).filter(({index}) => index >= center - 1 && index <= center + 1);
   const seek = (seconds: number) => { const p = player.current; if (!p || !ready) return; const next = Math.max(0, Math.min(duration || Number.MAX_SAFE_INTEGER, seconds)); p.seekTo(next, true); setTime(next); };
   const toggle = () => { const p = player.current; if (!p || !ready) return; if (notePlayback.current.open > 0) notePlayback.current.resume = false; if (p.getPlayerState() === 1) p.pauseVideo(); else p.playVideo(); };
@@ -466,7 +473,13 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
         draggingLyrics.current = true;
       }
     }} onCopy={copyLyrics} onWheel={stopFollowing} onTouchMove={stopFollowing} onKeyDown={e => {if (['PageUp','PageDown','Home','End'].includes(e.key)) stopFollowing();}} tabIndex={expanded ? 0 : undefined} aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
-      <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setBrowsing(false); setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-distance={immersive ? Math.min(3, Math.abs(index - center)) : undefined} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
+      <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => row.instrumental ?
+        <div key={`break-${row.start}`} className={`sync-row lyric-break ${current === index ? 'is-current' : ''}`}
+          data-current={current === index} aria-hidden={current !== index}>
+          <span role="img" aria-label={ptLocale ? 'Instrumental' : 'Instrumental break'}>
+            {[0, 1, 2].map(dot => <i key={dot} style={{opacity: row.end - adjustedTime <= 3 - dot ? 1 : .46}}/>)}
+          </span>
+        </div> : <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setBrowsing(false); setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-distance={immersive ? Math.min(3, Math.abs(index - center)) : undefined} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
         if (e.detail && draggingLyrics.current) return;
         seek(videoTimeForLyric(row.start, offsetMs));
         setBrowsing(false); setFollowing(true);

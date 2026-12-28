@@ -1,5 +1,5 @@
 export interface Cue { start: number; end: number; text: string }
-export interface LyricRow { start: number; end: number; en?: Cue; pt?: Cue }
+export interface LyricRow { instrumental?: boolean; start: number; end: number; en?: Cue; pt?: Cue }
 
 /** Parse SRT blocks, tolerating BOM, CRLF, missing cue numbers and multiline text. */
 export function parseSrt(input: string): Cue[] {
@@ -59,3 +59,34 @@ export function formatTime(time: number): string {
 /** A positive adjustment delays lyrics relative to the video's playback time. */
 export const lyricTime = (videoSeconds: number, offsetMs: number): number => videoSeconds - offsetMs / 1000;
 export const videoTimeForLyric = (lyricSeconds: number, offsetMs: number): number => Math.max(0, lyricSeconds + offsetMs / 1000);
+
+/** LRC end times usually point at the next start. Infer breaks for display only. */
+export function withInstrumentalBreaks(lines: LyricRow[], offsetMs = 0): LyricRow[] {
+  if (!lines.length) return [];
+  const result: LyricRow[] = [];
+  const zero = lyricTime(0, offsetMs);
+  if (lines[0].start - zero >= 1) {
+    result.push({ start: zero, end: lines[0].start, instrumental: true });
+  }
+  for (const [i, line] of lines.entries()) {
+    result.push(line);
+    const next = lines[i + 1];
+    if (!next || next.start - line.start < 10) continue;
+
+    // Exclude the interval being tested. A median resists other long breaks.
+    const gaps: number[] = [];
+    for (let j = Math.max(0, i - 5); j < Math.min(lines.length - 1, i + 6); j++) {
+      const gap = lines[j + 1].start - lines[j].start;
+      if (j !== i && gap > 0) gaps.push(gap);
+    }
+    gaps.sort((a,b) => a - b);
+    const pace = gaps[Math.floor(gaps.length / 2)] ?? 4;
+    const words = (line.pt?.text || line.en?.text || '').trim().split(/\s+/).length;
+    const hold = Math.max(4, pace * 1.35, words * .55);
+    const start = line.start + hold;
+    if (next.start - line.start >= 3 * pace && next.start - start >= 5) {
+      result.push({ start, end: next.start, instrumental: true });
+    }
+  }
+  return result;
+}

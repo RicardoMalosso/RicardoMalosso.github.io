@@ -274,3 +274,12 @@ html:has(.music-player.immersive) { overflow:hidden }
 @media (prefers-reduced-motion:reduce) {
   .post-note-box.immersive-note { transition:none }
 }
+
+/* Reserve the break's place so the next lyric scrolls in without a layout jump. */
+.immersive .synced-lyrics .lyric-break { cursor:default; padding-block:.3em }
+.immersive .synced-lyrics .lyric-break:not(.is-current) { visibility:hidden }
+.lyric-break > span { display:inline-flex; gap:.16em; vertical-align:middle }
+.lyric-break i { width:.22em; height:.22em; background:currentColor; border-radius:50% }
+@media (prefers-reduced-motion:no-preference) {
+  .lyric-break i { transition:opacity .35s ease }
+}

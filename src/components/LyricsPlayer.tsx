@@ -340,6 +340,44 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     for (const row of container.querySelectorAll('.sync-row')) observer.observe(row);
     return () => observer.disconnect();
   }, [current, center, expanded, rows, immersive, viewer.mini, preview]);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const pane = lyricsRef.current;
+    const button = returnButton.current;
+    if (!immersive || !browsing || !pane || !button) return;
+    const row = pane.querySelector<HTMLElement>('[data-current="true"]') ??
+      pane.querySelector<HTMLElement>('.sync-row');
+    if (!row) return;
+    const update = () => {
+      // Position the control inside the faded margin, outside the scrolling mask.
+      const height = pane.clientHeight;
+      const top = row.offsetTop - pane.scrollTop;
+      const above = top + row.offsetHeight < height * .12;
+      button.hidden = !above && top < height * .88;
+      button.dataset.direction = above ? 'up' : 'down';
+      button.style.left = (pane.offsetLeft + pane.clientWidth / 2) + 'px';
+      button.style.top = (pane.offsetTop + (above ? 24 : height - 24)) + 'px';
+    };
+    update();
+    const resize = new ResizeObserver(update);
+    resize.observe(pane);
+    resize.observe(row);
+    pane.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => {
+      resize.disconnect();
+      pane.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [immersive, browsing, current, rows, viewer.reverse, viewer.theater, viewer.language]);
+  const returnToCurrent = () => {
+    const selection = window.getSelection();
+    if (selection && lyricsRef.current?.contains(selection.anchorNode)) selection.removeAllRanges();
+    clearTimeout(resumeTimer.current);
+    catchUp.current = true;
+    setBrowsing(false);
+    lyricsRef.current?.focus({preventScroll:true});
+  };
   const stopFollowing = () => {
     if (!immersive) { if (expanded) setFollowing(false); return; }
     setBrowsing(true);
@@ -354,19 +392,33 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     let start: MouseEvent | null = null;
     let pointer: MouseEvent | null = null;
     let frame = 0, previous = 0, position = 0;
+    const selectedRange = () => {
+      const selection = window.getSelection();
+      return selection && !selection.isCollapsed && pane.contains(selection.anchorNode)
+        ? selection.getRangeAt(0) : null;
+    };
+    let hadSelection = false;
+    const resumeLater = () => {
+      clearTimeout(resumeTimer.current);
+      resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
+    };
     const finish = () => {
       if (!start) return;
       start = pointer = null;
       cancelAnimationFrame(frame);
       frame = 0;
-      if (draggingLyrics.current) {
-        clearTimeout(resumeTimer.current);
-        resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
-      }
+      delete pane.dataset.selecting;
+      if (draggingLyrics.current && !selectedRange()) resumeLater();
     };
     const scroll = (now: number) => {
       frame = 0;
-      if (!pointer) return;
+      if (!pointer || !selectedRange()) return;
+      if (!pane.hasAttribute('data-selecting')) {
+        pane.dataset.selecting = '';
+        draggingLyrics.current = true;
+        clearTimeout(resumeTimer.current);
+        setBrowsing(true);
+      }
       const box = pane.getBoundingClientRect();
       const edge = Math.min(80, box.height * .18);
       const y = pointer.clientY;
@@ -402,22 +454,21 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       if (!start) return;
       if (!(event.buttons & 1)) return finish();
       if (!pointer && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 4) return;
-      if (!pointer) {
-        draggingLyrics.current = true;
-        clearTimeout(resumeTimer.current);
-        setBrowsing(true);
-      }
       pointer = event;
-      if (!frame) {
+      schedule();
+    };
+    const schedule = () => {
+      if (pointer && !frame) {
         position = pane.scrollTop;
         previous = performance.now();
         frame = requestAnimationFrame(scroll);
       }
     };
     const highlight = () => {
-      const selection = window.getSelection();
-      const range = selection && !selection.isCollapsed && pane.contains(selection.anchorNode)
-        ? selection.getRangeAt(0) : null;
+      const range = selectedRange();
+      if (range) schedule();
+      else if (hadSelection && !pointer) resumeLater();
+      hadSelection = !!range;
       for (const row of pane.querySelectorAll('.sync-row')) {
         row.toggleAttribute('data-selected', !!range?.intersectsNode(row));
       }
@@ -425,13 +476,18 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     pane.addEventListener('mousedown', down);
     window.addEventListener('mousemove', move);
     window.addEventListener('mouseup', finish);
+    window.addEventListener('dragstart', finish, true);
+    window.addEventListener('pointercancel', finish);
     window.addEventListener('blur', finish);
     document.addEventListener('selectionchange', highlight);
     return () => {
       cancelAnimationFrame(frame);
+      delete pane.dataset.selecting;
       pane.removeEventListener('mousedown', down);
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', finish);
+      window.removeEventListener('dragstart', finish, true);
+      window.removeEventListener('pointercancel', finish);
       window.removeEventListener('blur', finish);
       document.removeEventListener('selectionchange', highlight);
       pane.querySelectorAll('[data-selected]').forEach(row => row.removeAttribute('data-selected'));
@@ -576,6 +632,15 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       }} aria-label={`${formatTime(videoTimeForLyric(row.start, offsetMs))} ${row.en?.text || ''} ${row.pt?.text || ''}`}><span className="sync-time mono">{formatTime(videoTimeForLyric(row.start, offsetMs))}</span><span className="sync-en" lang="en">{annotated(row.en?.text || '', row.en?.start ?? row.start, 'en')}</span><span className={originalLanguage === 'es-PR' ? 'sync-pt mixed-lyrics-text' : 'sync-pt'} lang={config.lrc === undefined ? originalLanguage : undefined}>{annotated(row.pt?.text || '', row.pt?.start ?? row.start, 'pt-br')}</span></div>)}
       {!rows.length && !loadError && <p className="player-status">{t(videoPost ? 'loadingCaptions' : config.lrc !== undefined ? 'chooseSyncedLyrics' : 'loadingLyrics')}</p>}
     </div>
+    {immersive && browsing && <button ref={returnButton} className="return-to-lyric" type="button" hidden
+      title={ptLocale ? 'Voltar ao verso atual' : 'Back to current lyric'}
+      aria-label={ptLocale ? 'Voltar ao verso atual' : 'Back to current lyric'}
+      onClick={returnToCurrent}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 20V4m-7 7 7-7 7 7"/>
+      </svg>
+    </button>}
     <div className="lyrics-sync" role="group" aria-label={t(videoPost ? 'videoSync' : 'syncPrompt')}>
       <span>{t(videoPost ? 'videoSync' : 'syncPrompt')}</span>
       <button type="button" onClick={() => setOffsetMs(value => value + 100)}>{t(videoPost ? 'videoEarly' : 'lyricsEarly')}</button>

@@ -289,9 +289,20 @@ html:has(.music-player.immersive) { overflow:hidden }
 
 /* Keep the other language transparent when copying one column. */
 .immersive .synced-lyrics :where(.sync-en,.sync-pt,.sync-en *,.sync-pt *)::selection {
-  background:#fe8019;
-  color:#282828;
+  background:#f4f4f6;
+  color:#18181b;
   text-shadow:none;
 }
 .immersive .synced-lyrics .sync-row[data-selected] { opacity:1; filter:none }
 .immersive .synced-lyrics .sync-row[data-selected] .sync-pt { opacity:1 }
+
+.immersive .return-to-lyric {
+  position:absolute; transform:translate(-50%,-50%); z-index:3;
+  width:40px; height:40px; padding:0; border-radius:50%;
+  color:#fff; border:1px solid #ffffff55; background:#18181bcc;
+  box-shadow:0 2px 12px #0004; cursor:pointer;
+}
+.immersive .return-to-lyric:not([hidden]) { display:grid; place-items:center }
+.return-to-lyric[data-direction=down] svg { transform:rotate(180deg) }
+.immersive .return-to-lyric:is(:hover,:focus-visible) { background:white; color:#18181b }
+.synced-lyrics[data-selecting] ~ .return-to-lyric { pointer-events:none }

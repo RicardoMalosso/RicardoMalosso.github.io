@@ -109,7 +109,7 @@ html:has(.music-player.immersive) { overflow:hidden }
   .immersive .swap-icon { rotate:90deg }
 }
 @media (max-height:520px) {
-  .music-player.immersive { padding-inline:3vw; gap:3vw; padding-bottom:8px }
+  .music-player.immersive { padding-inline:3vw; gap:max(3vw,34px); padding-bottom:8px }
   .immersive .synced-lyrics .sync-row { font-size:calc(24px * var(--size)) }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -148,7 +148,7 @@ html:has(.music-player.immersive) { overflow:hidden }
   .immersive .viewer-tools :is(button,select) { min-width:34px; padding-inline:6px; height:36px }
 }
 @media (max-height:480px) and (orientation:landscape) {
-  .music-player.immersive[data-theater=true] { flex-direction:row; gap:3vw }
+  .music-player.immersive[data-theater=true] { flex-direction:row; gap:max(3vw,34px) }
   .immersive[data-theater=true] .player-layout { width:55%; min-width:0; max-height:100% }
   .immersive[data-theater=true] .synced-lyrics.is-expanded { height:100% }
 }
@@ -297,12 +297,12 @@ html:has(.music-player.immersive) { overflow:hidden }
 .immersive .synced-lyrics .sync-row[data-selected] .sync-pt { opacity:1 }
 
 .immersive .return-to-lyric {
-  position:absolute; transform:translate(-50%,-50%); z-index:3;
-  width:40px; height:40px; padding:0; border-radius:50%;
-  color:#fff; border:1px solid #ffffff55; background:#18181bcc;
-  box-shadow:0 2px 12px #0004; cursor:pointer;
+  position:absolute; transform:translate(-50%,-50%); z-index:4;
+  width:clamp(30px,5vw,44px); aspect-ratio:1; padding:0; border-radius:50%;
+  color:#18181b; border:1px solid #0003; background:#fff;
+  box-shadow:0 3px 16px #0008; cursor:pointer;
 }
 .immersive .return-to-lyric:not([hidden]) { display:grid; place-items:center }
 .return-to-lyric[data-direction=down] svg { transform:rotate(180deg) }
-.immersive .return-to-lyric:is(:hover,:focus-visible) { background:white; color:#18181b }
+.immersive .return-to-lyric:is(:hover,:focus-visible) { outline:3px solid #ffffff80; outline-offset:3px }
 .synced-lyrics[data-selecting] ~ .return-to-lyric { pointer-events:none }

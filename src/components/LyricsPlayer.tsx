@@ -349,14 +349,26 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       pane.querySelector<HTMLElement>('.sync-row');
     if (!row) return;
     const update = () => {
-      // Position the control inside the faded margin, outside the scrolling mask.
+      // Use layout coordinates so the swap animation cannot skew the final position.
       const height = pane.clientHeight;
       const top = row.offsetTop - pane.scrollTop;
-      const above = top + row.offsetHeight < height * .12;
-      button.hidden = !above && top < height * .88;
+      // Compare with the same reading position used by automatic following.
+      const anchor = Math.max(height * .1, height * .43 - row.clientHeight / 2);
+      const above = top < anchor;
+      button.hidden = Math.abs(top - anchor) < Math.min(72, height * .14);
       button.dataset.direction = above ? 'up' : 'down';
-      button.style.left = (pane.offsetLeft + pane.clientWidth / 2) + 'px';
-      button.style.top = (pane.offsetTop + (above ? 24 : height - 24)) + 'px';
+      const stage = pane.parentElement!;
+      const video = stage.querySelector<HTMLElement>('.player-layout');
+      let x = pane.offsetLeft + pane.clientWidth / 2;
+      if (video && getComputedStyle(stage).flexDirection === 'row') {
+        const textLeft = pane.offsetLeft + row.offsetLeft;
+        const textRight = textLeft + row.offsetWidth;
+        x = video.offsetLeft < textLeft
+          ? (video.offsetLeft + video.offsetWidth + textLeft) / 2
+          : (textRight + video.offsetLeft) / 2;
+      }
+      button.style.left = x + 'px';
+      button.style.top = (pane.offsetTop + (above ? 32 : height - 32)) + 'px';
     };
     update();
     const resize = new ResizeObserver(update);
@@ -378,11 +390,14 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
     setBrowsing(false);
     lyricsRef.current?.focus({preventScroll:true});
   };
+  const resumeLater = () => {
+    clearTimeout(resumeTimer.current);
+    resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
+  };
   const stopFollowing = () => {
     if (!immersive) { if (expanded) setFollowing(false); return; }
     setBrowsing(true);
-    clearTimeout(resumeTimer.current);
-    resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
+    resumeLater();
   };
   const draggingLyrics = useRef(false);
   // Keep the native selection (including its direction) as new lines enter the pane.
@@ -398,10 +413,6 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
         ? selection.getRangeAt(0) : null;
     };
     let hadSelection = false;
-    const resumeLater = () => {
-      clearTimeout(resumeTimer.current);
-      resumeTimer.current = window.setTimeout(() => setBrowsing(false), 3500);
-    };
     const finish = () => {
       if (!start) return;
       start = pointer = null;

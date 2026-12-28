@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
@@ -16,9 +16,22 @@ export function Note({label,text,onOpenChange,immersive=false}: {immersive?:bool
     return () => onOpenChangeRef.current?.(false);
   }, [open]);
   const [mounted, setMounted] = useState(false);
+  // Keep the same text nodes under the browser's selection across player ticks.
+  const body = useMemo(() => (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={{p:({children})=><span className="note-paragraph">{children}</span>,ul:({children})=><span role="list" className="note-list">{children}</span>,ol:({children})=><span role="list" className="note-list">{children}</span>,li:({children})=><span role="listitem" className="note-list-item">{children}</span>,h1:({children})=><span className="note-heading">{children}</span>,h2:({children})=><span className="note-heading">{children}</span>,h3:({children})=><span className="note-heading">{children}</span>}}>{text}</ReactMarkdown>
+  ), [text]);
+  const dragY = useRef<number | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const show = () => { clearTimeout(closeTimer.current); setOpen(true); };
-  const hide = () => { clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => setOpen(false), immersive ? 220 : 120); };
+  const hide = () => {
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      const selection = window.getSelection();
+      if (immersive && (dragY.current !== null ||
+          (selection && !selection.isCollapsed && box.current?.contains(selection.anchorNode)))) return;
+      setOpen(false);
+    }, immersive ? 220 : 120);
+  };
   useEffect(() => { setMounted(true); return () => clearTimeout(closeTimer.current); }, []);
   const anchor = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLSpanElement>(null);
@@ -34,7 +47,35 @@ export function Note({label,text,onOpenChange,immersive=false}: {immersive?:bool
       event.preventDefault();
       setOpen(false);
     };
+    // Beyond the popup, native selection can jump into the lyrics behind it.
+    const trackPointer = (event: PointerEvent) => {
+      if (dragY.current !== null && event.pointerType === 'mouse') dragY.current = event.clientY;
+    };
+    const extendToEdge = () => {
+      if (dragY.current === null) return;
+      const pointerY = dragY.current;
+      const {top, bottom} = tooltip.getBoundingClientRect();
+      if (pointerY >= top && pointerY <= bottom) return;
+      const selection = window.getSelection();
+      if (!selection || !tooltip.contains(selection.anchorNode)) return;
+      const above = pointerY < top;
+      // Allow native scrolling until the end of a long explanation is visible.
+      if (above ? tooltip.scrollTop > 0 : tooltip.scrollTop + tooltip.clientHeight < tooltip.scrollHeight - 1) return;
+      const edge = above ? 0 : tooltip.childNodes.length;
+      if (selection.focusNode !== tooltip || selection.focusOffset !== edge) selection.extend(tooltip, edge);
+    };
+    const finishSelection = () => {
+      if (dragY.current === null) return;
+      extendToEdge();
+      dragY.current = null;
+      if (!tooltip.matches(':hover') && !trigger.matches(':hover')) hide();
+    };
     if (immersive) {
+      window.addEventListener('pointermove', trackPointer, true);
+      document.addEventListener('selectionchange', extendToEdge);
+      window.addEventListener('pointerup', finishSelection, true);
+      window.addEventListener('pointercancel', finishSelection, true);
+      window.addEventListener('blur', finishSelection);
       document.addEventListener('pointerdown', outside, true);
       document.addEventListener('keydown', escape, true);
     }
@@ -81,13 +122,19 @@ export function Note({label,text,onOpenChange,immersive=false}: {immersive?:bool
       window.visualViewport?.removeEventListener('scroll', position);
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', escape, true);
+      dragY.current = null;
+      window.removeEventListener('pointermove', trackPointer, true);
+      document.removeEventListener('selectionchange', extendToEdge);
+      window.removeEventListener('pointerup', finishSelection, true);
+      window.removeEventListener('pointercancel', finishSelection, true);
+      window.removeEventListener('blur', finishSelection);
       observer.disconnect();
     };
   }, [text, mounted, open, immersive]);
   // Scrolling a line under a stationary pointer can fire pointerenter again.
   const hover: React.HTMLAttributes<HTMLSpanElement> = immersive ? {
     onPointerMove: e => {
-      if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) show();
+      if (e.pointerType === 'mouse' && !e.buttons && (e.movementX || e.movementY)) show();
     },
     onPointerLeave: e => { if (e.pointerType === 'mouse') hide(); },
   } : { onMouseEnter: show, onMouseLeave: hide };
@@ -96,16 +143,21 @@ export function Note({label,text,onOpenChange,immersive=false}: {immersive?:bool
       onKeyDown={e=>{if(e.key==='Escape')setOpen(false);}}>
     <button type="button" aria-describedby={id} aria-expanded={open}
       onClick={immersive ? show : ()=>setOpen(x=>!x)}
-      onBlur={event => { if (!box.current?.contains(event.relatedTarget)) setOpen(false); }}>{label}</button>
+      onBlur={event => { if (dragY.current === null && !box.current?.contains(event.relatedTarget)) setOpen(false); }}>{label}</button>
     {mounted && createPortal(
       <span {...hover}
+      onPointerDown={immersive ? e => {
+        if (e.button !== 0 || e.pointerType !== 'mouse') return;
+        clearTimeout(closeTimer.current);
+        dragY.current = e.clientY;
+      } : undefined}
       onKeyDown={e => {if(e.key === 'Escape')setOpen(false);}}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
       onWheel={immersive ? e => e.stopPropagation() : undefined} onTouchMove={immersive ? e => e.stopPropagation() : undefined}
       ref={box} data-open={immersive ? open : undefined} id={id}
       className={immersive ? 'post-note-box immersive-note' : 'post-note-box'} role="tooltip"
       style={{position:'fixed', bottom:'auto', transform:'none', zIndex:1000, opacity:open ? 1 : 0, visibility:open ? 'visible' : 'hidden', textAlign:'left'}}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={{p:({children})=><span className="note-paragraph">{children}</span>,ul:({children})=><span role="list" className="note-list">{children}</span>,ol:({children})=><span role="list" className="note-list">{children}</span>,li:({children})=><span role="listitem" className="note-list-item">{children}</span>,h1:({children})=><span className="note-heading">{children}</span>,h2:({children})=><span className="note-heading">{children}</span>,h3:({children})=><span className="note-heading">{children}</span>}}>{text}</ReactMarkdown>
+        {body}
       </span>, document.body)}
   </span>;
 }

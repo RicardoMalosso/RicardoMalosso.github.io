@@ -631,12 +631,19 @@ export default function LyricsPlayer({ title, videoPost = false, config, onDurat
       }
     }} onCopy={copyLyrics} onWheel={stopFollowing} onTouchMove={stopFollowing} onKeyDown={e => {if (['PageUp','PageDown','Home','End'].includes(e.key)) stopFollowing();}} tabIndex={expanded ? 0 : undefined} aria-label={t(videoPost ? 'subtitles' : 'lyricsPlayer')}>
       <span aria-hidden="true" className="lyric-highlight" style={highlight ? { transform: `translateY(${highlight.top}px)`, height: highlight.height, opacity: 1 } : { opacity: 0 }}/>{displayed.map(({row, index}) => row.instrumental ?
-        <div key={`break-${row.start}`} className={`sync-row lyric-break ${current === index ? 'is-current' : ''}`}
-          data-current={current === index} aria-hidden={current !== index}>
-          <span role="img" aria-label={ptLocale ? 'Instrumental' : 'Instrumental break'}>
-            {[0, 1, 2].map(dot => <i key={dot} style={{opacity: row.end - adjustedTime <= 3 - dot ? 1 : .46}}/>)}
+        <button type="button" key={`break-${row.start}`} className={`sync-row lyric-break ${current === index ? 'is-current' : ''}`}
+          data-current={current === index} aria-current={current === index ? 'time' : undefined}
+          aria-label={`${ptLocale ? 'Ir para o instrumental' : 'Jump to instrumental'} · ${formatTime(videoTimeForLyric(row.start, offsetMs))}`}
+          onClick={e => {
+            if (e.detail && draggingLyrics.current) return;
+            seek(videoTimeForLyric(row.start, offsetMs));
+            setBrowsing(false);
+            setFollowing(true);
+          }}>
+          <span aria-hidden="true">
+            {[0, 1, 2].map(dot => <i key={dot} style={{opacity: current !== index || row.end - adjustedTime <= 3 - dot ? 1 : .6}}/>)}
           </span>
-        </div> : <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setBrowsing(false); setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-distance={immersive ? Math.min(3, Math.abs(index - center)) : undefined} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
+        </button> : <div role="button" tabIndex={0} onKeyDown={e => {if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {e.preventDefault(); e.stopPropagation(); seek(videoTimeForLyric(row.start, offsetMs));setBrowsing(false); setFollowing(true);}}} className={`sync-row ${current === index ? 'is-current' : ''}`} data-distance={immersive ? Math.min(3, Math.abs(index - center)) : undefined} data-current={current === index} key={`${row.start}-${index}`} onClick={e => {
         if (e.detail && draggingLyrics.current) return;
         seek(videoTimeForLyric(row.start, offsetMs));
         setBrowsing(false); setFollowing(true);

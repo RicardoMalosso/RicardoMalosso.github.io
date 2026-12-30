@@ -135,6 +135,8 @@ https://github.com/RicardoMalosso/PacMonkey
 
 - Área administrativa com autenticação Google e documentação de API com Swagger.
 
+- AI-native SDLC: uso do OpenAI Codex e do Claude para implementar e refatorar funcionalidades, criar testes e atualizar a documentação. Registro no repositório as instruções e os critérios de validação que orientam os agentes.
+
 ## Formação acadêmica
 
 Bacharelado em Sistemas de Informação
